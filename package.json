@@ -11,7 +11,7 @@
   "bugs": {
     "url": "https://github.com/ozanturksever/convex-feedback/issues"
   },
-  "author": "ozanturksever",
+  "author": "Ozan Turksever <ozan.turksever@gmail.com>",
   "publishConfig": {
     "access": "public"
   },
