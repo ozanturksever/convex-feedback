@@ -22,14 +22,14 @@ import {
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import {
-  IconBug,
-  IconCamera,
-  IconX,
-  IconCheck,
-  IconMessagePlus,
-  IconUpload,
-} from '@tabler/icons-react';
+import * as TablerIcons from '@tabler/icons-react';
+
+const IconBug = TablerIcons.IconBug as React.FC<{ size?: number }>;
+const IconCamera = TablerIcons.IconCamera as React.FC<{ size?: number }>;
+const IconX = TablerIcons.IconX as React.FC<{ size?: number }>;
+const IconCheck = TablerIcons.IconCheck as React.FC<{ size?: number }>;
+const IconMessagePlus = TablerIcons.IconMessagePlus as React.FC<{ size?: number }>;
+const IconUpload = TablerIcons.IconUpload as React.FC<{ size?: number }>;
 import { useMutation } from 'convex/react';
 import html2canvas from 'html2canvas';
 import { useBugReportContext } from './BugReportContext';

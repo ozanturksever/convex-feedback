@@ -36,14 +36,8 @@
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"
     },
-    "./convex.config": {
-      "types": "./dist/convex/convex.config.d.ts",
-      "import": "./dist/convex/convex.config.js"
-    },
-    "./convex": {
-      "types": "./dist/convex/index.d.ts",
-      "import": "./dist/convex/index.js"
-    }
+    "./convex.config": "./src/convex/convex.config.ts",
+    "./convex/*": "./src/convex/*"
   },
   "files": [
     "dist",

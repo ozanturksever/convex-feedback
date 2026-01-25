@@ -60,27 +60,14 @@
  * @module
  */
 
-// Re-export types from schema
-export type {
-  BugSeverity,
-  BugStatus,
-  FeedbackType,
-  FeedbackPriority,
-  FeedbackStatus,
-  ReporterType,
-  Effort,
-} from './convex/schema';
-
-// Export validators for consumers who need them
-export {
-  bugSeverityValidator,
-  bugStatusValidator,
-  feedbackTypeValidator,
-  feedbackPriorityValidator,
-  feedbackStatusValidator,
-  reporterTypeValidator,
-  effortValidator,
-} from './convex/schema';
+// Type definitions
+export type BugSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type BugStatus = 'open' | 'in-progress' | 'resolved' | 'closed';
+export type FeedbackType = 'feature_request' | 'change_request' | 'general';
+export type FeedbackPriority = 'nice_to_have' | 'important' | 'critical';
+export type FeedbackStatus = 'open' | 'under_review' | 'planned' | 'in_progress' | 'completed' | 'declined';
+export type ReporterType = 'staff' | 'customer';
+export type Effort = 'low' | 'medium' | 'high';
 
 // Export document types
 export type {
