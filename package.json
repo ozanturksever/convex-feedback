@@ -1,0 +1,107 @@
+{
+  "name": "@fatagnus/convex-feedback",
+  "version": "0.1.0",
+  "description": "Bug reports and feedback collection component for Convex applications with AI analysis and email notifications",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ozanturksever/convex-feedback"
+  },
+  "homepage": "https://github.com/ozanturksever/convex-feedback#readme",
+  "bugs": {
+    "url": "https://github.com/ozanturksever/convex-feedback/issues"
+  },
+  "author": "ozanturksever",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "convex",
+    "feedback",
+    "bug-reports",
+    "ai-analysis",
+    "email-notifications",
+    "react"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./convex.config": {
+      "types": "./dist/convex/convex.config.d.ts",
+      "import": "./dist/convex/convex.config.js"
+    },
+    "./convex": {
+      "types": "./dist/convex/index.d.ts",
+      "import": "./dist/convex/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "peerDependencies": {
+    "@ai-sdk/openai-compatible": ">=0.1.0",
+    "@convex-dev/agent": ">=0.1.0",
+    "@mantine/core": ">=7.0.0",
+    "@mantine/form": ">=7.0.0",
+    "@mantine/hooks": ">=7.0.0",
+    "@mantine/notifications": ">=7.0.0",
+    "@tabler/icons-react": ">=3.0.0",
+    "convex": ">=1.17.0",
+    "html2canvas": ">=1.4.0",
+    "react": ">=18.0.0",
+    "resend": ">=4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@convex-dev/agent": {
+      "optional": true
+    },
+    "@ai-sdk/openai-compatible": {
+      "optional": true
+    },
+    "resend": {
+      "optional": true
+    },
+    "@mantine/core": {
+      "optional": true
+    },
+    "@mantine/form": {
+      "optional": true
+    },
+    "@mantine/hooks": {
+      "optional": true
+    },
+    "@mantine/notifications": {
+      "optional": true
+    },
+    "@tabler/icons-react": {
+      "optional": true
+    },
+    "html2canvas": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.0.0",
+    "typescript": "^5.0.0"
+  }
+}

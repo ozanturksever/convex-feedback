@@ -1,0 +1,17 @@
+# Source files (dist is included)
+src/
+
+# Development files
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
+tsconfig.json
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
