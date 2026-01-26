@@ -120,7 +120,8 @@ const generateBugReport = createTool({
     featureArea: z.string().optional().describe("Which feature area is affected"),
   }),
   handler: async (ctx, args): Promise<string> => {
-    const sessionId = (ctx as any).sessionId as string | undefined;
+    // Access sessionId from customCtx (passed via generateText options)
+    const sessionId = ctx.customCtx?.sessionId as string | undefined;
     
     if (sessionId) {
       await ctx.runMutation(internal.agents.feedbackInterviewAgent.updateSession, {
@@ -132,6 +133,8 @@ const generateBugReport = createTool({
         generatedReproSteps: args.reproductionSteps,
         isComplete: true,
       });
+    } else {
+      console.warn("generateBugReport: No sessionId in customCtx, session not updated");
     }
 
     return JSON.stringify({
@@ -161,7 +164,8 @@ const generateFeedback = createTool({
     featureArea: z.string().optional().describe("Which feature area this relates to"),
   }),
   handler: async (ctx, args): Promise<string> => {
-    const sessionId = (ctx as any).sessionId as string | undefined;
+    // Access sessionId from customCtx (passed via generateText options)
+    const sessionId = ctx.customCtx?.sessionId as string | undefined;
     
     if (sessionId) {
       await ctx.runMutation(internal.agents.feedbackInterviewAgent.updateSession, {
@@ -173,6 +177,8 @@ const generateFeedback = createTool({
         generatedFeatureArea: args.featureArea,
         isComplete: true,
       });
+    } else {
+      console.warn("generateFeedback: No sessionId in customCtx, session not updated");
     }
 
     return JSON.stringify({
