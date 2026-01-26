@@ -752,11 +752,12 @@ export function BugReportButton({
   };
 
   // Auto-start interview when interview mode is selected and no interview is active
+  // Important: Check for error state to prevent infinite retry loop on failure
   useEffect(() => {
-    if (opened && inputMode === 'interview' && enableInterview && !interviewState.threadId && !interviewState.isThinking) {
+    if (opened && inputMode === 'interview' && enableInterview && !interviewState.threadId && !interviewState.isThinking && !interviewState.error) {
       handleStartInterview();
     }
-  }, [opened, inputMode, enableInterview, interviewState.threadId, interviewState.isThinking, handleStartInterview]);
+  }, [opened, inputMode, enableInterview, interviewState.threadId, interviewState.isThinking, interviewState.error, handleStartInterview]);
 
   return (
     <>
@@ -844,9 +845,21 @@ export function BugReportButton({
           {interviewState.error && (
             <Alert icon={<IconAlertCircle size={16} />} color="red" title="Interview Error">
               {interviewState.error}
-              <Button variant="subtle" size="xs" mt="xs" onClick={() => setInputMode('form')}>
-                Switch to Form
-              </Button>
+              <Group gap="xs" mt="xs">
+                <Button
+                  variant="subtle"
+                  size="xs"
+                  onClick={() => {
+                    // Clear error and retry
+                    setInterviewState(prev => ({ ...prev, error: null }));
+                  }}
+                >
+                  Try Again
+                </Button>
+                <Button variant="subtle" size="xs" onClick={() => setInputMode('form')}>
+                  Switch to Form
+                </Button>
+              </Group>
             </Alert>
           )}
 

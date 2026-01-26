@@ -642,14 +642,30 @@ export const startBugInterview = action({
     });
 
     // Start the interview
-    const result = await dynamicAgent.generateText(
-      ctx,
-      { 
-        threadId,
-        customCtx: { sessionId },
-      },
-      { prompt: "Start the bug report interview. Greet the user briefly and ask what bug or issue they encountered." }
-    );
+    let result;
+    try {
+      result = await dynamicAgent.generateText(
+        ctx,
+        { 
+          threadId,
+          customCtx: { sessionId },
+        },
+        { prompt: "Start the bug report interview. Greet the user briefly and ask what bug or issue they encountered." }
+      );
+    } catch (error) {
+      // Provide more descriptive error messages based on the error type
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes("401") || errorMessage.includes("unauthorized")) {
+        throw new Error("AI service authentication failed. Please check your OPENROUTER_API_KEY.");
+      } else if (errorMessage.includes("429") || errorMessage.includes("rate limit")) {
+        throw new Error("AI service rate limited. Please try again in a few moments.");
+      } else if (errorMessage.includes("503") || errorMessage.includes("unavailable")) {
+        throw new Error("AI service temporarily unavailable. Please try again later.");
+      } else if (errorMessage.includes("timeout") || errorMessage.includes("ETIMEDOUT")) {
+        throw new Error("AI service request timed out. Please try again.");
+      }
+      throw new Error(`Failed to start interview: ${errorMessage}`);
+    }
 
     // Check for pending input request
     const pendingRequest = await ctx.runQuery(
@@ -758,14 +774,30 @@ export const startFeedbackInterview = action({
     });
 
     // Start the interview
-    const result = await dynamicAgent.generateText(
-      ctx,
-      { 
-        threadId,
-        customCtx: { sessionId },
-      },
-      { prompt: "Start the feedback interview. Greet the user briefly and ask about their idea or suggestion." }
-    );
+    let result;
+    try {
+      result = await dynamicAgent.generateText(
+        ctx,
+        { 
+          threadId,
+          customCtx: { sessionId },
+        },
+        { prompt: "Start the feedback interview. Greet the user briefly and ask about their idea or suggestion." }
+      );
+    } catch (error) {
+      // Provide more descriptive error messages based on the error type
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes("401") || errorMessage.includes("unauthorized")) {
+        throw new Error("AI service authentication failed. Please check your OPENROUTER_API_KEY.");
+      } else if (errorMessage.includes("429") || errorMessage.includes("rate limit")) {
+        throw new Error("AI service rate limited. Please try again in a few moments.");
+      } else if (errorMessage.includes("503") || errorMessage.includes("unavailable")) {
+        throw new Error("AI service temporarily unavailable. Please try again later.");
+      } else if (errorMessage.includes("timeout") || errorMessage.includes("ETIMEDOUT")) {
+        throw new Error("AI service request timed out. Please try again.");
+      }
+      throw new Error(`Failed to start interview: ${errorMessage}`);
+    }
 
     // Check for pending input request
     const pendingRequest = await ctx.runQuery(
@@ -887,18 +919,34 @@ export const continueInterview = action({
     });
 
     // Continue the agent
-    const result = await dynamicAgent.generateText(
-      ctx,
-      { 
-        threadId: args.threadId,
-        customCtx: { sessionId: args.sessionId },
-      },
-      {
-        prompt: `The user responded: ${args.response}
+    let result;
+    try {
+      result = await dynamicAgent.generateText(
+        ctx,
+        { 
+          threadId: args.threadId,
+          customCtx: { sessionId: args.sessionId },
+        },
+        {
+          prompt: `The user responded: ${args.response}
 
 Please continue the interview based on their response.`,
+        }
+      );
+    } catch (error) {
+      // Provide more descriptive error messages based on the error type
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes("401") || errorMessage.includes("unauthorized")) {
+        throw new Error("AI service authentication failed. Please check your OPENROUTER_API_KEY.");
+      } else if (errorMessage.includes("429") || errorMessage.includes("rate limit")) {
+        throw new Error("AI service rate limited. Please try again in a few moments.");
+      } else if (errorMessage.includes("503") || errorMessage.includes("unavailable")) {
+        throw new Error("AI service temporarily unavailable. Please try again later.");
+      } else if (errorMessage.includes("timeout") || errorMessage.includes("ETIMEDOUT")) {
+        throw new Error("AI service request timed out. Please try again.");
       }
-    );
+      throw new Error(`Failed to continue interview: ${errorMessage}`);
+    }
 
     // Check if interview is complete (session has generated report)
     const session = await ctx.runQuery(api.agents.feedbackInterviewAgent.getSessionByThread, {
