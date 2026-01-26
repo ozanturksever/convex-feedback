@@ -6,12 +6,34 @@ import type { RegisterFeedbackRoutesOptions } from "../types";
 
 export type { RegisterFeedbackRoutesOptions };
 
+// Type for the component API reference
+type ComponentApi = {
+  apiKeys: {
+    validateKey: unknown;
+  };
+  prompts: {
+    getBugByTicketNumber: unknown;
+    getFeedbackByTicketNumber: unknown;
+  };
+  bugReports: {
+    listInternal: unknown;
+    updateStatusByTicketNumber: unknown;
+    setArchivedByTicketNumber: unknown;
+  };
+  feedback: {
+    listInternal: unknown;
+    updateStatusByTicketNumber: unknown;
+    setArchivedByTicketNumber: unknown;
+  };
+};
+
 /**
  * Validate API key from Authorization header
  */
 async function validateApiKey(
   ctx: { runQuery: (fn: unknown, args: unknown) => Promise<unknown>; runMutation?: (fn: unknown, args: unknown) => Promise<unknown> },
-  authHeader: string | null
+  authHeader: string | null,
+  componentApi?: ComponentApi
 ): Promise<boolean> {
   if (!authHeader) {
     return false;
@@ -24,7 +46,9 @@ async function validateApiKey(
   }
 
   const key = match[1];
-  return (await ctx.runQuery(internal.apiKeys.validateKey, { key })) as boolean;
+  // Use component API if provided (for consumer apps), otherwise use internal API (for standalone usage)
+  const validateKeyFn = componentApi?.apiKeys.validateKey ?? internal.apiKeys.validateKey;
+  return (await ctx.runQuery(validateKeyFn, { key })) as boolean;
 }
 
 /**
@@ -76,6 +100,7 @@ export function registerFeedbackRoutes(
   options: RegisterFeedbackRoutesOptions = {}
 ): void {
   const prefix = options.pathPrefix ?? "";
+  const componentApi = options.component as ComponentApi | undefined;
 
   // GET /api/prompt/{ticketNumber}
   router.route({
@@ -84,7 +109,7 @@ export function registerFeedbackRoutes(
     handler: httpAction(async (ctx, request) => {
     // Validate API key
     const authHeader = request.headers.get("Authorization");
-    const isValid = await validateApiKey(ctx, authHeader);
+    const isValid = await validateApiKey(ctx, authHeader, componentApi);
 
     if (!isValid) {
       return new Response(
@@ -125,8 +150,12 @@ export function registerFeedbackRoutes(
       );
     }
 
+    // Use component API if provided, otherwise use internal API
+    const getBugByTicketNumberFn = componentApi?.prompts.getBugByTicketNumber ?? internal.prompts.getBugByTicketNumber;
+    const getFeedbackByTicketNumberFn = componentApi?.prompts.getFeedbackByTicketNumber ?? internal.prompts.getFeedbackByTicketNumber;
+
     if (isBug) {
-      const bug = await ctx.runQuery(internal.prompts.getBugByTicketNumber, { ticketNumber });
+      const bug = await ctx.runQuery(getBugByTicketNumberFn, { ticketNumber });
 
       if (!bug) {
         return new Response(
@@ -175,7 +204,7 @@ export function registerFeedbackRoutes(
     }
 
     // Feedback
-    const feedback = await ctx.runQuery(internal.prompts.getFeedbackByTicketNumber, { ticketNumber });
+    const feedback = await ctx.runQuery(getFeedbackByTicketNumberFn, { ticketNumber });
 
     if (!feedback) {
       return new Response(
@@ -246,7 +275,7 @@ export function registerFeedbackRoutes(
     method: "GET",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
-    const isValid = await validateApiKey(ctx, authHeader);
+    const isValid = await validateApiKey(ctx, authHeader, componentApi);
 
     if (!isValid) {
       return new Response(
@@ -277,8 +306,12 @@ export function registerFeedbackRoutes(
       );
     }
 
+    // Use component API if provided, otherwise use internal API
+    const getBugByTicketNumberFn = componentApi?.prompts.getBugByTicketNumber ?? internal.prompts.getBugByTicketNumber;
+    const getFeedbackByTicketNumberFn = componentApi?.prompts.getFeedbackByTicketNumber ?? internal.prompts.getFeedbackByTicketNumber;
+
     if (isBug) {
-      const bug = await ctx.runQuery(internal.prompts.getBugByTicketNumber, { ticketNumber });
+      const bug = await ctx.runQuery(getBugByTicketNumberFn, { ticketNumber });
 
       if (!bug) {
         return new Response(
@@ -294,7 +327,7 @@ export function registerFeedbackRoutes(
     }
 
     // Feedback
-    const feedback = await ctx.runQuery(internal.prompts.getFeedbackByTicketNumber, { ticketNumber });
+    const feedback = await ctx.runQuery(getFeedbackByTicketNumberFn, { ticketNumber });
 
     if (!feedback) {
       return new Response(
@@ -337,7 +370,7 @@ export function registerFeedbackRoutes(
     method: "GET",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
-    const isValid = await validateApiKey(ctx, authHeader);
+    const isValid = await validateApiKey(ctx, authHeader, componentApi);
 
     if (!isValid) {
       return new Response(
@@ -358,6 +391,10 @@ export function registerFeedbackRoutes(
 
     const result: { bugs?: unknown[]; feedback?: unknown[] } = {};
 
+    // Use component API if provided, otherwise use internal API
+    const listBugsInternalFn = componentApi?.bugReports.listInternal ?? internal.bugReports.listInternal;
+    const listFeedbackInternalFn = componentApi?.feedback.listInternal ?? internal.feedback.listInternal;
+
     // Fetch bugs if requested
     if (itemType === "bug" || itemType === "all") {
       const bugArgs: Record<string, unknown> = { limit, includeArchived };
@@ -367,7 +404,7 @@ export function registerFeedbackRoutes(
       if (severity && ["low", "medium", "high", "critical"].includes(severity)) {
         bugArgs.severity = severity;
       }
-      result.bugs = (await ctx.runQuery(internal.bugReports.listInternal, bugArgs)) as unknown[];
+      result.bugs = (await ctx.runQuery(listBugsInternalFn, bugArgs)) as unknown[];
     }
 
     // Fetch feedback if requested
@@ -382,7 +419,7 @@ export function registerFeedbackRoutes(
       if (feedbackType && ["feature_request", "change_request", "general"].includes(feedbackType)) {
         feedbackArgs.type = feedbackType;
       }
-      result.feedback = (await ctx.runQuery(internal.feedback.listInternal, feedbackArgs)) as unknown[];
+      result.feedback = (await ctx.runQuery(listFeedbackInternalFn, feedbackArgs)) as unknown[];
     }
 
     return new Response(JSON.stringify(result), {
@@ -421,7 +458,7 @@ export function registerFeedbackRoutes(
     method: "PATCH",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
-    const isValid = await validateApiKey(ctx, authHeader);
+    const isValid = await validateApiKey(ctx, authHeader, componentApi);
 
     if (!isValid) {
       return new Response(
@@ -489,15 +526,19 @@ export function registerFeedbackRoutes(
       );
     }
 
+    // Use component API if provided, otherwise use internal API
+    const updateBugStatusFn = componentApi?.bugReports.updateStatusByTicketNumber ?? internal.bugReports.updateStatusByTicketNumber;
+    const updateFeedbackStatusFn = componentApi?.feedback.updateStatusByTicketNumber ?? internal.feedback.updateStatusByTicketNumber;
+
     // Update the status
     let result;
     if (isBug) {
-      result = await ctx.runMutation(internal.bugReports.updateStatusByTicketNumber, {
+      result = await ctx.runMutation(updateBugStatusFn, {
         ticketNumber,
         status: body.status as "open" | "in-progress" | "resolved" | "closed",
       });
     } else {
-      result = await ctx.runMutation(internal.feedback.updateStatusByTicketNumber, {
+      result = await ctx.runMutation(updateFeedbackStatusFn, {
         ticketNumber,
         status: body.status as "open" | "under_review" | "planned" | "in_progress" | "completed" | "declined",
       });
@@ -544,7 +585,7 @@ export function registerFeedbackRoutes(
     method: "PATCH",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
-    const isValid = await validateApiKey(ctx, authHeader);
+    const isValid = await validateApiKey(ctx, authHeader, componentApi);
 
     if (!isValid) {
       return new Response(
@@ -594,15 +635,19 @@ export function registerFeedbackRoutes(
       );
     }
 
+    // Use component API if provided, otherwise use internal API
+    const setArchivedBugFn = componentApi?.bugReports.setArchivedByTicketNumber ?? internal.bugReports.setArchivedByTicketNumber;
+    const setArchivedFeedbackFn = componentApi?.feedback.setArchivedByTicketNumber ?? internal.feedback.setArchivedByTicketNumber;
+
     // Update the archive status
     let result;
     if (isBug) {
-      result = await ctx.runMutation(internal.bugReports.setArchivedByTicketNumber, {
+      result = await ctx.runMutation(setArchivedBugFn, {
         ticketNumber,
         isArchived: body.archived,
       });
     } else {
-      result = await ctx.runMutation(internal.feedback.setArchivedByTicketNumber, {
+      result = await ctx.runMutation(setArchivedFeedbackFn, {
         ticketNumber,
         isArchived: body.archived,
       });

@@ -290,4 +290,16 @@ export interface RegisterFeedbackRoutesOptions {
    * Default: "" (no prefix)
    */
   pathPrefix?: string;
+  
+  /**
+   * The feedback component reference from the consumer app.
+   * Required when using registerFeedbackRoutes from a consumer app.
+   * 
+   * @example
+   * ```typescript
+   * import { components } from "./_generated/api";
+   * registerFeedbackRoutes(http, { component: components.feedback });
+   * ```
+   */
+  component?: unknown;
 }
