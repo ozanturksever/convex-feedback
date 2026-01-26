@@ -19,5 +19,5 @@
     "noEmit": false
   },
   "include": ["src/index.ts", "src/types.ts", "src/react/**/*"],
-  "exclude": ["node_modules", "dist", "src/convex/**/*"]
+  "exclude": ["node_modules", "dist", "src/convex"]
 }

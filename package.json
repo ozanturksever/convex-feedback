@@ -50,7 +50,9 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --project tsconfig.json",
+    "typecheck:convex": "tsc --noEmit --project src/convex/tsconfig.json",
+    "postgenerate": "node -e \"const fs=require('fs');const f='src/convex/_generated/api.ts';if(fs.existsSync(f)){let c=fs.readFileSync(f,'utf8');if(!c.includes('@ts-nocheck')){c=c.replace('/* eslint-disable */','/* eslint-disable */\\n// @ts-nocheck - Circular reference errors in generated Convex component types are expected');fs.writeFileSync(f,c)}}\"",
     "clean": "rm -rf dist",
     "test": "vitest run",
     "test:watch": "vitest"
