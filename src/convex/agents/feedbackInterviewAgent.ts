@@ -120,12 +120,30 @@ const generateBugReport = createTool({
     featureArea: z.string().optional().describe("Which feature area is affected"),
   }),
   handler: async (ctx, args): Promise<string> => {
-    // Access sessionId from customCtx (passed via generateText options)
-    const sessionId = ctx.customCtx?.sessionId as string | undefined;
-    
-    if (sessionId) {
+    // Get the session by threadId (threadId is available in tool context)
+    if (!ctx.threadId) {
+      console.warn("generateBugReport: No threadId in context, session not updated");
+      return JSON.stringify({
+        status: "REPORT_GENERATED",
+        report: {
+          title: args.title,
+          description: args.description,
+          severity: args.severity,
+          reproductionSteps: args.reproductionSteps,
+          featureArea: args.featureArea,
+        },
+        message: "Bug report has been generated. The interview is complete.",
+      });
+    }
+
+    // Query the session by threadId and update it
+    const session = await ctx.runQuery(api.agents.feedbackInterviewAgent.getSessionByThread, {
+      threadId: ctx.threadId,
+    });
+
+    if (session) {
       await ctx.runMutation(internal.agents.feedbackInterviewAgent.updateSession, {
-        sessionId: sessionId as any,
+        sessionId: session._id,
         generatedTitle: args.title,
         generatedDescription: args.description,
         generatedSeverity: args.severity,
@@ -134,7 +152,7 @@ const generateBugReport = createTool({
         isComplete: true,
       });
     } else {
-      console.warn("generateBugReport: No sessionId in customCtx, session not updated");
+      console.warn("generateBugReport: No session found for threadId", ctx.threadId);
     }
 
     return JSON.stringify({
@@ -164,12 +182,30 @@ const generateFeedback = createTool({
     featureArea: z.string().optional().describe("Which feature area this relates to"),
   }),
   handler: async (ctx, args): Promise<string> => {
-    // Access sessionId from customCtx (passed via generateText options)
-    const sessionId = ctx.customCtx?.sessionId as string | undefined;
-    
-    if (sessionId) {
+    // Get the session by threadId (threadId is available in tool context)
+    if (!ctx.threadId) {
+      console.warn("generateFeedback: No threadId in context, session not updated");
+      return JSON.stringify({
+        status: "FEEDBACK_GENERATED",
+        report: {
+          title: args.title,
+          description: args.description,
+          type: args.type,
+          priority: args.priority,
+          featureArea: args.featureArea,
+        },
+        message: "Feedback has been generated. The interview is complete.",
+      });
+    }
+
+    // Query the session by threadId and update it
+    const session = await ctx.runQuery(api.agents.feedbackInterviewAgent.getSessionByThread, {
+      threadId: ctx.threadId,
+    });
+
+    if (session) {
       await ctx.runMutation(internal.agents.feedbackInterviewAgent.updateSession, {
-        sessionId: sessionId as any,
+        sessionId: session._id,
         generatedTitle: args.title,
         generatedDescription: args.description,
         generatedFeedbackType: args.type,
@@ -178,7 +214,7 @@ const generateFeedback = createTool({
         isComplete: true,
       });
     } else {
-      console.warn("generateFeedback: No sessionId in customCtx, session not updated");
+      console.warn("generateFeedback: No session found for threadId", ctx.threadId);
     }
 
     return JSON.stringify({
