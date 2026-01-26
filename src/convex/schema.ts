@@ -84,6 +84,51 @@ export const effortValidator = v.union(
 
 export type Effort = "low" | "medium" | "high";
 
+// ===== Input Request Validators =====
+
+/**
+ * Input request status
+ */
+export const inputRequestStatusValidator = v.union(
+  v.literal("pending"),
+  v.literal("answered"),
+  v.literal("expired"),
+  v.literal("cancelled")
+);
+
+export type InputRequestStatus = "pending" | "answered" | "expired" | "cancelled";
+
+/**
+ * Input type for interview
+ */
+export const inputTypeValidator = v.union(
+  v.literal("text"),
+  v.literal("choice"),
+  v.literal("form")
+);
+
+export type InputType = "text" | "choice" | "form";
+
+/**
+ * Input configuration
+ */
+export const inputConfigValidator = v.object({
+  placeholder: v.optional(v.string()),
+  multiline: v.optional(v.boolean()),
+  options: v.optional(v.array(v.object({
+    label: v.string(),
+    value: v.string(),
+    description: v.optional(v.string()),
+  }))),
+  fields: v.optional(v.array(v.object({
+    name: v.string(),
+    label: v.string(),
+    type: v.string(),
+    required: v.boolean(),
+    placeholder: v.optional(v.string()),
+  }))),
+});
+
 // ===== Schema =====
 
 export default defineSchema({
@@ -204,4 +249,55 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_active", ["isActive"]),
+
+  /**
+   * Feedback Input Requests - track pending user input during interviews
+   */
+  feedbackInputRequests: defineTable({
+    threadId: v.string(),
+    toolCallId: v.string(),
+    status: inputRequestStatusValidator,
+    inputType: inputTypeValidator,
+    prompt: v.string(),
+    config: v.optional(inputConfigValidator),
+    response: v.optional(v.string()),
+    respondedAt: v.optional(v.number()),
+    agentName: v.string(),
+    userId: v.optional(v.string()),
+    createdAt: v.number(),
+    expiresAt: v.optional(v.number()),
+  })
+    .index("by_thread_status", ["threadId", "status"])
+    .index("by_user_status", ["userId", "status"])
+    .index("by_created", ["createdAt"]),
+
+  /**
+   * Interview Sessions - track interview state and generated reports
+   */
+  interviewSessions: defineTable({
+    threadId: v.string(),
+    reportType: v.union(v.literal("bug"), v.literal("feedback")),
+    // Reporter info
+    reporterType: reporterTypeValidator,
+    reporterId: v.string(),
+    reporterEmail: v.string(),
+    reporterName: v.string(),
+    // Interview context (JSON stringified)
+    context: v.optional(v.string()),
+    // Generated report
+    generatedTitle: v.optional(v.string()),
+    generatedDescription: v.optional(v.string()),
+    generatedSeverity: v.optional(bugSeverityValidator),
+    generatedFeedbackType: v.optional(feedbackTypeValidator),
+    generatedPriority: v.optional(feedbackPriorityValidator),
+    generatedFeatureArea: v.optional(v.string()),
+    generatedReproSteps: v.optional(v.array(v.string())),
+    // State
+    isComplete: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_thread", ["threadId"])
+    .index("by_reporter", ["reporterType", "reporterId"])
+    .index("by_created", ["createdAt"]),
 });

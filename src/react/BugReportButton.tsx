@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   ActionIcon,
   Modal,
@@ -18,6 +18,9 @@ import {
   LoadingOverlay,
   SegmentedControl,
   FileButton,
+  Switch,
+  Box,
+  Alert,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
@@ -30,10 +33,14 @@ const IconX = TablerIcons.IconX as React.FC<{ size?: number }>;
 const IconCheck = TablerIcons.IconCheck as React.FC<{ size?: number }>;
 const IconMessagePlus = TablerIcons.IconMessagePlus as React.FC<{ size?: number }>;
 const IconUpload = TablerIcons.IconUpload as React.FC<{ size?: number }>;
-import { useMutation } from 'convex/react';
+const IconSparkles = TablerIcons.IconSparkles as React.FC<{ size?: number }>;
+const IconAlertCircle = TablerIcons.IconAlertCircle as React.FC<{ size?: number }>;
+import { useMutation, useAction } from 'convex/react';
 import html2canvas from 'html2canvas';
 import { useBugReportContext } from './BugReportContext';
+import { InterviewChat, type InterviewMessage, type PendingRequest, type GeneratedReport } from './InterviewChat';
 import type { FunctionReference } from 'convex/server';
+import type { InterviewContext } from '../types';
 
 /**
  * Props for the BugReportButton component
@@ -67,6 +74,20 @@ export interface BugReportButtonProps {
   onSuccess?: (type: 'bug' | 'feedback') => void;
   /** Callback when submission fails */
   onError?: (error: Error, type: 'bug' | 'feedback') => void;
+  /** Enable AI interview mode (requires @convex-dev/agent) */
+  enableInterview?: boolean;
+  /** Default input mode when interview is enabled */
+  defaultMode?: 'form' | 'interview';
+  /** Context to help the AI interviewer ask better questions */
+  interviewContext?: InterviewContext;
+  /** Convex API reference for interview actions (required if enableInterview is true) */
+  interviewApi?: {
+    startBugInterview: FunctionReference<'action'>;
+    startFeedbackInterview: FunctionReference<'action'>;
+    continueInterview: FunctionReference<'action'>;
+    getPendingForThread: FunctionReference<'query'>;
+    getSessionByThread: FunctionReference<'query'>;
+  };
 }
 
 interface BrowserInfo {
@@ -124,6 +145,10 @@ export function BugReportButton({
   showFeedback = true,
   onSuccess,
   onError,
+  enableInterview = false,
+  defaultMode = 'form',
+  interviewContext,
+  interviewApi,
 }: BugReportButtonProps) {
   const [opened, { open, close }] = useDisclosure(false);
   const [formMode, setFormMode] = useState<FormMode>('bug');
@@ -131,6 +156,42 @@ export function BugReportButton({
   const [screenshotBlob, setScreenshotBlob] = useState<Blob | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Interview mode state
+  const [inputMode, setInputMode] = useState<'form' | 'interview'>(defaultMode);
+  const [interviewState, setInterviewState] = useState<{
+    threadId: string | null;
+    sessionId: string | null;
+    messages: InterviewMessage[];
+    isThinking: boolean;
+    waitingForInput: boolean;
+    pendingRequest: PendingRequest | null;
+    isComplete: boolean;
+    generatedReport: GeneratedReport | null;
+    error: string | null;
+  }>({
+    threadId: null,
+    sessionId: null,
+    messages: [],
+    isThinking: false,
+    waitingForInput: false,
+    pendingRequest: null,
+    isComplete: false,
+    generatedReport: null,
+    error: null,
+  });
+
+  // Interview actions - always call hooks unconditionally
+  // We use a dummy function reference if not provided to satisfy React's rules of hooks
+  const dummyAction = bugReportApi.create; // Use any existing action as fallback
+  const startBugInterviewAction = useAction(interviewApi?.startBugInterview ?? dummyAction as any);
+  const startFeedbackInterviewAction = useAction(interviewApi?.startFeedbackInterview ?? dummyAction as any);
+  const continueInterviewAction = useAction(interviewApi?.continueInterview ?? dummyAction as any);
+  
+  // Only use the actions if interview is enabled and API is provided
+  const startBugInterview = enableInterview && interviewApi ? startBugInterviewAction : null;
+  const startFeedbackInterview = enableInterview && interviewApi ? startFeedbackInterviewAction : null;
+  const continueInterview = enableInterview && interviewApi ? continueInterviewAction : null;
 
   const { getConsoleErrors, clearConsoleErrors } = useBugReportContext();
   const createBugReport = useMutation(bugReportApi.create);
@@ -436,14 +497,266 @@ export function BugReportButton({
     setScreenshot(null);
     setScreenshotBlob(null);
     setFormMode('bug');
+    setInputMode(defaultMode);
+    setInterviewState({
+      threadId: null,
+      sessionId: null,
+      messages: [],
+      isThinking: false,
+      waitingForInput: false,
+      pendingRequest: null,
+      isComplete: false,
+      generatedReport: null,
+      error: null,
+    });
     open();
   };
+
+  // Start interview when switching to interview mode
+  const handleStartInterview = useCallback(async () => {
+    if (!enableInterview) return;
+    
+    const startAction = formMode === 'bug' ? startBugInterview : startFeedbackInterview;
+    if (!startAction) {
+      setInterviewState(prev => ({ ...prev, error: 'Interview API not configured' }));
+      return;
+    }
+
+    setInterviewState(prev => ({ ...prev, isThinking: true, error: null }));
+
+    try {
+      const result = await startAction({
+        reporterType,
+        reporterId,
+        reporterEmail,
+        reporterName,
+        context: interviewContext,
+      });
+
+      const newMessage: InterviewMessage = {
+        id: `assistant-${Date.now()}`,
+        role: 'assistant',
+        content: result.response,
+        timestamp: Date.now(),
+      };
+
+      setInterviewState(prev => ({
+        ...prev,
+        threadId: result.threadId,
+        sessionId: result.sessionId,
+        messages: [...prev.messages, newMessage],
+        isThinking: false,
+        waitingForInput: result.waitingForInput,
+        pendingRequest: result.pendingRequest ? {
+          requestId: result.pendingRequest.requestId,
+          inputType: result.pendingRequest.inputType as 'text' | 'choice' | 'form',
+          prompt: result.pendingRequest.prompt,
+          config: result.pendingRequest.config,
+        } : null,
+      }));
+    } catch (error) {
+      console.error('Failed to start interview:', error);
+      setInterviewState(prev => ({
+        ...prev,
+        isThinking: false,
+        error: error instanceof Error ? error.message : 'Failed to start interview',
+      }));
+    }
+  }, [enableInterview, formMode, startBugInterview, startFeedbackInterview, reporterType, reporterId, reporterEmail, reporterName, interviewContext]);
+
+  // Handle user input during interview
+  const handleInterviewInput = useCallback(async (response: string) => {
+    if (!continueInterview || !interviewState.threadId || !interviewState.sessionId || !interviewState.pendingRequest) {
+      return;
+    }
+
+    // Add user message
+    const userMessage: InterviewMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: response,
+      timestamp: Date.now(),
+    };
+
+    setInterviewState(prev => ({
+      ...prev,
+      messages: [...prev.messages, userMessage],
+      isThinking: true,
+      waitingForInput: false,
+      pendingRequest: null,
+    }));
+
+    try {
+      const result = await continueInterview({
+        threadId: interviewState.threadId,
+        sessionId: interviewState.sessionId,
+        requestId: interviewState.pendingRequest.requestId as any,
+        response,
+        context: interviewContext,
+        reportType: formMode === 'bug' ? 'bug' : 'feedback',
+      });
+
+      const assistantMessage: InterviewMessage = {
+        id: `assistant-${Date.now()}`,
+        role: 'assistant',
+        content: result.response,
+        timestamp: Date.now(),
+      };
+
+      setInterviewState(prev => ({
+        ...prev,
+        messages: [...prev.messages, assistantMessage],
+        isThinking: false,
+        waitingForInput: result.waitingForInput,
+        isComplete: result.isComplete,
+        generatedReport: result.generatedReport ?? null,
+        pendingRequest: result.pendingRequest ? {
+          requestId: result.pendingRequest.requestId,
+          inputType: result.pendingRequest.inputType as 'text' | 'choice' | 'form',
+          prompt: result.pendingRequest.prompt,
+          config: result.pendingRequest.config,
+        } : null,
+      }));
+    } catch (error) {
+      console.error('Failed to continue interview:', error);
+      setInterviewState(prev => ({
+        ...prev,
+        isThinking: false,
+        error: error instanceof Error ? error.message : 'Failed to continue interview',
+      }));
+    }
+  }, [continueInterview, interviewState.threadId, interviewState.sessionId, interviewState.pendingRequest, interviewContext, formMode]);
+
+  // Handle confirming the generated report from interview
+  const handleConfirmReport = useCallback(async (report: GeneratedReport) => {
+    setIsSubmitting(true);
+    try {
+      // Upload screenshot if exists
+      let screenshotStorageId: string | undefined;
+      if (screenshotBlob) {
+        const generateUploadUrl = formMode === 'bug' ? generateBugUploadUrl : generateFeedbackUploadUrl;
+        const uploadUrl = await generateUploadUrl({});
+        const response = await fetch(uploadUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': screenshotBlob.type || 'image/png' },
+          body: screenshotBlob,
+        });
+        const { storageId } = await response.json();
+        screenshotStorageId = storageId;
+      }
+
+      // Get console errors
+      const consoleErrors = getConsoleErrors();
+
+      if (formMode === 'bug') {
+        await createBugReport({
+          title: report.title,
+          description: report.description,
+          severity: report.severity || 'medium',
+          reporterType,
+          reporterId,
+          reporterEmail,
+          reporterName,
+          url: window.location.href,
+          route: window.location.pathname,
+          browserInfo: JSON.stringify(getBrowserInfo()),
+          consoleErrors: consoleErrors.length > 0 ? JSON.stringify(consoleErrors) : undefined,
+          screenshotStorageId,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          networkState: navigator.onLine ? 'online' : 'offline',
+        });
+      } else {
+        await createFeedback({
+          type: report.type || 'general',
+          title: report.title,
+          description: report.description,
+          priority: report.priority || 'important',
+          reporterType,
+          reporterId,
+          reporterEmail,
+          reporterName,
+          url: window.location.href,
+          route: window.location.pathname,
+          browserInfo: JSON.stringify(getBrowserInfo()),
+          consoleErrors: consoleErrors.length > 0 ? JSON.stringify(consoleErrors) : undefined,
+          screenshotStorageId,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          networkState: navigator.onLine ? 'online' : 'offline',
+        });
+      }
+
+      clearConsoleErrors();
+
+      notifications.show({
+        title: formMode === 'bug' ? 'Bug report submitted' : 'Feedback submitted',
+        message: 'Thank you for your feedback!',
+        color: 'green',
+        icon: <IconCheck size={16} />,
+      });
+
+      onSuccess?.(formMode);
+      close();
+    } catch (error) {
+      console.error('Failed to submit report:', error);
+      notifications.show({
+        title: 'Submission failed',
+        message: 'Could not submit your report. Please try again.',
+        color: 'red',
+      });
+      onError?.(error instanceof Error ? error : new Error(String(error)), formMode);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [formMode, screenshotBlob, generateBugUploadUrl, generateFeedbackUploadUrl, createBugReport, createFeedback, getConsoleErrors, clearConsoleErrors, getBrowserInfo, reporterType, reporterId, reporterEmail, reporterName, onSuccess, onError, close]);
 
   const handleModeChange = (mode: string) => {
     setFormMode(mode as FormMode);
     setScreenshot(null);
     setScreenshotBlob(null);
+    // Reset interview state when switching report type
+    if (inputMode === 'interview') {
+      setInterviewState({
+        threadId: null,
+        sessionId: null,
+        messages: [],
+        isThinking: false,
+        waitingForInput: false,
+        pendingRequest: null,
+        isComplete: false,
+        generatedReport: null,
+        error: null,
+      });
+    }
   };
+
+  // Handle input mode toggle
+  const handleInputModeChange = (checked: boolean) => {
+    const newMode = checked ? 'interview' : 'form';
+    setInputMode(newMode);
+    if (newMode === 'form') {
+      // Reset interview state when switching to form
+      setInterviewState({
+        threadId: null,
+        sessionId: null,
+        messages: [],
+        isThinking: false,
+        waitingForInput: false,
+        pendingRequest: null,
+        isComplete: false,
+        generatedReport: null,
+        error: null,
+      });
+    }
+  };
+
+  // Auto-start interview when interview mode is selected and no interview is active
+  useEffect(() => {
+    if (opened && inputMode === 'interview' && enableInterview && !interviewState.threadId && !interviewState.isThinking) {
+      handleStartInterview();
+    }
+  }, [opened, inputMode, enableInterview, interviewState.threadId, interviewState.isThinking, handleStartInterview]);
 
   return (
     <>
@@ -499,10 +812,118 @@ export function BugReportButton({
                 { value: 'feedback', label: 'Feedback' },
               ]}
               fullWidth
+              disabled={inputMode === 'interview' && interviewState.threadId !== null}
             />
           )}
 
-          {formMode === 'bug' ? (
+          {/* Interview Mode Toggle */}
+          {enableInterview && interviewApi && (
+            <Paper withBorder p="sm" radius="md">
+              <Group justify="space-between">
+                <Group gap="xs">
+                  <IconSparkles size={16} />
+                  <Text size="sm" fw={500}>AI Interview Mode</Text>
+                </Group>
+                <Switch
+                  checked={inputMode === 'interview'}
+                  onChange={(e) => handleInputModeChange(e.currentTarget.checked)}
+                  disabled={interviewState.threadId !== null && inputMode === 'interview'}
+                  label={inputMode === 'interview' ? 'On' : 'Off'}
+                  labelPosition="left"
+                />
+              </Group>
+              <Text size="xs" c="dimmed" mt="xs">
+                {inputMode === 'interview'
+                  ? 'Chat with AI to create a detailed report'
+                  : 'Fill out the form manually'}
+              </Text>
+            </Paper>
+          )}
+
+          {/* Interview Error Alert */}
+          {interviewState.error && (
+            <Alert icon={<IconAlertCircle size={16} />} color="red" title="Interview Error">
+              {interviewState.error}
+              <Button variant="subtle" size="xs" mt="xs" onClick={() => setInputMode('form')}>
+                Switch to Form
+              </Button>
+            </Alert>
+          )}
+
+          {/* Interview Chat UI */}
+          {inputMode === 'interview' && enableInterview ? (
+            <Box>
+              <InterviewChat
+                messages={interviewState.messages}
+                isThinking={interviewState.isThinking}
+                waitingForInput={interviewState.waitingForInput}
+                pendingRequest={interviewState.pendingRequest ?? undefined}
+                isComplete={interviewState.isComplete}
+                generatedReport={interviewState.generatedReport ?? undefined}
+                reportType={formMode}
+                onSubmitInput={handleInterviewInput}
+                onConfirmReport={handleConfirmReport}
+                isSubmitting={isSubmitting}
+              />
+
+              {/* Screenshot Section for Interview Mode */}
+              {!interviewState.isComplete && (
+                <Stack gap="xs" mt="md">
+                  <Group justify="space-between">
+                    <Text size="sm" fw={500}>
+                      Screenshot (optional)
+                    </Text>
+                    {screenshot ? (
+                      <Button
+                        variant="subtle"
+                        color="red"
+                        size="xs"
+                        leftSection={<IconX size={14} />}
+                        onClick={removeScreenshot}
+                      >
+                        Remove
+                      </Button>
+                    ) : (
+                      <Group gap="xs">
+                        <Button
+                          variant="light"
+                          size="xs"
+                          leftSection={<IconCamera size={14} />}
+                          onClick={captureScreenshot}
+                          loading={isCapturing}
+                        >
+                          Capture
+                        </Button>
+                        <FileButton onChange={handleFileUpload} accept="image/*">
+                          {(props) => (
+                            <Button
+                              {...props}
+                              variant="light"
+                              size="xs"
+                              leftSection={<IconUpload size={14} />}
+                            >
+                              Upload
+                            </Button>
+                          )}
+                        </FileButton>
+                      </Group>
+                    )}
+                  </Group>
+                  {screenshot && (
+                    <Paper withBorder p="xs" radius="md">
+                      <Image
+                        src={screenshot}
+                        alt="Screenshot"
+                        radius="md"
+                        fit="contain"
+                        h={100}
+                      />
+                    </Paper>
+                  )}
+                </Stack>
+              )}
+            </Box>
+          ) : formMode === 'bug' ? (
             <form onSubmit={bugForm.onSubmit(handleBugSubmit)}>
               <Stack gap="md">
                 <TextInput

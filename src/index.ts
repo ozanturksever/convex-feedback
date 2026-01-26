@@ -57,6 +57,62 @@
  * import { BugReportProvider, BugReportButton } from '@convex-dev/feedback/react';
  * ```
  *
+ * ### AI Interview Mode
+ *
+ * Enable AI-powered interviews to help users articulate their bug reports
+ * and feedback through a conversational experience:
+ *
+ * ```tsx
+ * import { BugReportButton } from '@convex-dev/feedback/react';
+ * import { api } from './convex/_generated/api';
+ *
+ * function App() {
+ *   return (
+ *     <BugReportButton
+ *       reporterType="staff"
+ *       reporterId={user.id}
+ *       reporterEmail={user.email}
+ *       reporterName={user.name}
+ *       bugReportApi={{
+ *         create: api.feedback.bugReports.create,
+ *         generateUploadUrl: api.feedback.bugReports.generateUploadUrl,
+ *       }}
+ *       feedbackApi={{
+ *         create: api.feedback.feedback.create,
+ *         generateUploadUrl: api.feedback.feedback.generateUploadUrl,
+ *       }}
+ *       // Enable AI interview mode
+ *       enableInterview={true}
+ *       defaultMode="interview"
+ *       interviewApi={{
+ *         startBugInterview: api.feedback.agents.feedbackInterviewAgent.startBugInterview,
+ *         startFeedbackInterview: api.feedback.agents.feedbackInterviewAgent.startFeedbackInterview,
+ *         continueInterview: api.feedback.agents.feedbackInterviewAgent.continueInterview,
+ *         getPendingForThread: api.feedback.inputRequests.getPendingForThread,
+ *         getSessionByThread: api.feedback.agents.feedbackInterviewAgent.getSessionByThread,
+ *       }}
+ *       // Provide context to help the AI ask better questions
+ *       interviewContext={{
+ *         appName: 'My App',
+ *         appDescription: 'A productivity tool for teams',
+ *         featureAreas: [
+ *           { name: 'Dashboard', description: 'Main overview page' },
+ *           { name: 'Reports', description: 'Analytics and reporting' },
+ *           { name: 'Settings', description: 'User preferences' },
+ *         ],
+ *         knownIssues: [
+ *           { title: 'Slow loading on mobile', description: 'Dashboard takes 5+ seconds on mobile' },
+ *         ],
+ *         customQuestions: {
+ *           bug: ['Are you using any browser extensions?'],
+ *           feedback: ['How urgent is this for your workflow?'],
+ *         },
+ *       }}
+ *     />
+ *   );
+ * }
+ * ```
+ *
  * @module
  */
 
@@ -74,4 +130,19 @@ export type {
   BugReport,
   Feedback,
   SupportTeam,
+  // Interview types
+  InterviewContext,
+  FeatureArea,
+  KnownIssue,
+  CustomQuestions,
+  InputRequestStatus,
+  InputType,
+  InputOption,
+  InputField,
+  InputConfig,
+  InputRequest,
+  MessageRole,
+  InterviewMessage,
+  GeneratedReport,
+  InterviewState,
 } from './types';

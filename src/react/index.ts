@@ -44,3 +44,19 @@ export {
   BugReportButton,
   type BugReportButtonProps,
 } from './BugReportButton';
+
+export {
+  ErrorBugReportButton,
+  type ErrorBugReportButtonProps,
+} from './ErrorBugReportButton';
+
+export {
+  InterviewChat,
+  type InterviewChatProps,
+  type InterviewMessage,
+  type PendingRequest,
+  type GeneratedReport,
+  type InputOption,
+  type InputField,
+  type InputConfig,
+} from './InterviewChat';

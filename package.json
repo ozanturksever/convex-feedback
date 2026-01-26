@@ -1,6 +1,6 @@
 {
   "name": "@fatagnus/convex-feedback",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bug reports and feedback collection component for Convex applications with AI analysis and email notifications",
   "license": "Apache-2.0",
   "repository": {
@@ -37,7 +37,8 @@
       "import": "./dist/react/index.js"
     },
     "./convex.config": "./src/convex/convex.config.ts",
-    "./convex/*": "./src/convex/*"
+    "./convex/*": "./src/convex/*",
+    "./convex/agents/*": "./src/convex/agents/*"
   },
   "files": [
     "dist",
@@ -54,6 +55,7 @@
   "peerDependencies": {
     "@ai-sdk/openai-compatible": ">=0.1.0",
     "@convex-dev/agent": ">=0.1.0",
+    "zod": ">=3.0.0",
     "@mantine/core": ">=7.0.0",
     "@mantine/form": ">=7.0.0",
     "@mantine/hooks": ">=7.0.0",
@@ -69,6 +71,9 @@
       "optional": true
     },
     "@ai-sdk/openai-compatible": {
+      "optional": true
+    },
+    "zod": {
       "optional": true
     },
     "resend": {

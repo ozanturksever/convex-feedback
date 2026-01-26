@@ -7,6 +7,7 @@ Bug reports and feedback collection component for Convex applications with AI an
 - 🐛 **Bug Reports** - Capture bug reports with browser diagnostics, console errors, and screenshots
 - 💬 **Feedback** - Collect feature requests, change requests, and general feedback
 - 🤖 **AI Analysis** - Automatic analysis of submissions using OpenRouter/Claude
+- 💬 **AI Interview Mode** - Conversational AI interviews to help users articulate detailed bug reports and feedback
 - 📧 **Email Notifications** - Send notifications to reporters and support teams via Resend
 - 👥 **Support Teams** - Route notifications to the right teams based on type/severity
 - 📸 **Screenshots** - Capture or upload screenshots with reports
@@ -32,9 +33,10 @@ npm install @fatagnus/convex-feedback
 - `@tabler/icons-react` (>=3.0.0)
 - `html2canvas` (>=1.4.0)
 
-**Optional (for AI analysis):**
+**Optional (for AI analysis and interview mode):**
 - `@convex-dev/agent` (>=0.1.0)
 - `@ai-sdk/openai-compatible` (>=0.1.0)
+- `zod` (>=3.0.0)
 
 **Optional (for email notifications):**
 - `resend` (>=4.0.0)
@@ -299,6 +301,24 @@ import { BugReportButton } from '@fatagnus/convex-feedback/react';
   showFeedback={true}
   onSuccess={(type) => console.log(`${type} submitted`)}
   onError={(error, type) => console.error(`${type} failed:`, error)}
+  // AI Interview Mode (optional)
+  enableInterview={true}
+  defaultMode="interview"
+  interviewApi={{
+    startBugInterview: api.feedback.agents.feedbackInterviewAgent.startBugInterview,
+    startFeedbackInterview: api.feedback.agents.feedbackInterviewAgent.startFeedbackInterview,
+    continueInterview: api.feedback.agents.feedbackInterviewAgent.continueInterview,
+    getPendingForThread: api.feedback.inputRequests.getPendingForThread,
+    getSessionByThread: api.feedback.agents.feedbackInterviewAgent.getSessionByThread,
+  }}
+  interviewContext={{
+    appName: 'My App',
+    appDescription: 'A productivity tool for teams',
+    featureAreas: [
+      { name: 'Dashboard', description: 'Main overview page' },
+      { name: 'Reports', description: 'Analytics and reporting' },
+    ],
+  }}
 />
 ```
 
@@ -317,6 +337,60 @@ import { BugReportButton } from '@fatagnus/convex-feedback/react';
 | `showFeedback` | `boolean` | `true` | Show feedback tab |
 | `onSuccess` | `function` | - | Success callback |
 | `onError` | `function` | - | Error callback |
+| `enableInterview` | `boolean` | `false` | Enable AI interview mode |
+| `defaultMode` | `'form' \| 'interview'` | `'form'` | Default input mode when interview is enabled |
+| `interviewContext` | `InterviewContext` | - | Context to help AI ask better questions |
+| `interviewApi` | `object` | - | Convex API references for interview actions (required if `enableInterview` is true) |
+
+### ErrorBugReportButton
+
+A self-contained bug report button designed for error pages. Pre-fills error details and allows users to submit bug reports directly from error boundaries or error pages.
+
+```tsx
+import { ErrorBugReportButton } from '@fatagnus/convex-feedback/react';
+import { api } from './convex/_generated/api';
+
+function ErrorPage({ error }: { error: Error }) {
+  return (
+    <div>
+      <h1>Something went wrong</h1>
+      <p>{error.message}</p>
+      
+      <ErrorBugReportButton
+        error={error}
+        reporterType="staff"
+        reporterId={user?.id}
+        reporterEmail={user?.email}
+        reporterName={user?.name}
+        bugReportApi={{
+          create: api.feedback.bugReports.create,
+        }}
+        variant="outline"
+        color="red"
+        onSuccess={() => console.log('Bug report submitted')}
+        onError={(err) => console.error('Failed to submit:', err)}
+      />
+    </div>
+  );
+}
+```
+
+**Props:**
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `error` | `Error` | - | The error to report (required) |
+| `reporterType` | `'staff' \| 'customer'` | `'staff'` | Type of reporter |
+| `reporterId` | `string` | `'error-page'` | Unique reporter identifier |
+| `reporterEmail` | `string` | `'unknown@example.com'` | Reporter's email |
+| `reporterName` | `string` | `'Error Page Reporter'` | Reporter's display name |
+| `bugReportApi` | `object` | - | Convex API reference with `create` mutation (required) |
+| `variant` | `'filled' \| 'outline' \| 'light' \| 'subtle'` | `'outline'` | Button variant |
+| `color` | `string` | `'red'` | Button color |
+| `onSuccess` | `function` | - | Success callback |
+| `onError` | `function` | - | Error callback |
+
+**Note:** Unlike `BugReportButton`, this component only requires the `bugReportApi.create` mutation (no `generateUploadUrl` needed since error pages typically don't include screenshots).
 
 ### useBugReportContext
 
@@ -332,6 +406,147 @@ function MyComponent() {
   // ...
 }
 ```
+
+## AI Interview Mode
+
+The AI Interview Mode provides a conversational experience to help users articulate their bug reports and feedback more effectively. Instead of filling out a form, users chat with an AI that asks clarifying questions and generates a well-structured report.
+
+### Enabling Interview Mode
+
+To enable AI interviews, you need:
+
+1. `OPENROUTER_API_KEY` environment variable set in your Convex dashboard
+2. The `@convex-dev/agent` and `zod` packages installed
+3. The `enableInterview` and `interviewApi` props configured
+
+```tsx
+import { BugReportButton } from '@fatagnus/convex-feedback/react';
+import { api } from './convex/_generated/api';
+
+<BugReportButton
+  reporterType="staff"
+  reporterId={user.id}
+  reporterEmail={user.email}
+  reporterName={user.name}
+  bugReportApi={{
+    create: api.feedback.bugReports.create,
+    generateUploadUrl: api.feedback.bugReports.generateUploadUrl,
+  }}
+  feedbackApi={{
+    create: api.feedback.feedback.create,
+    generateUploadUrl: api.feedback.feedback.generateUploadUrl,
+  }}
+  // Enable AI Interview Mode
+  enableInterview={true}
+  defaultMode="interview" // or "form" to default to manual form
+  interviewApi={{
+    startBugInterview: api.feedback.agents.feedbackInterviewAgent.startBugInterview,
+    startFeedbackInterview: api.feedback.agents.feedbackInterviewAgent.startFeedbackInterview,
+    continueInterview: api.feedback.agents.feedbackInterviewAgent.continueInterview,
+    getPendingForThread: api.feedback.inputRequests.getPendingForThread,
+    getSessionByThread: api.feedback.agents.feedbackInterviewAgent.getSessionByThread,
+  }}
+/>
+```
+
+### Providing Context
+
+You can provide application context to help the AI ask more relevant questions:
+
+```tsx
+<BugReportButton
+  // ... other props
+  interviewContext={{
+    // Application information
+    appName: 'Logsign SIEM',
+    appDescription: 'A security information and event management platform',
+    
+    // Feature areas (AI will offer these as choices)
+    featureAreas: [
+      { name: 'Dashboard', description: 'Main overview and metrics' },
+      { name: 'Alerts', description: 'Security alert management' },
+      { name: 'Reports', description: 'Analytics and reporting' },
+      { name: 'Settings', description: 'User and system configuration' },
+    ],
+    
+    // Known issues (AI will check for duplicates)
+    knownIssues: [
+      { title: 'Slow dashboard loading', description: 'Dashboard takes 5+ seconds on first load' },
+      { title: 'Export timeout', description: 'Large reports fail to export' },
+    ],
+    
+    // Custom questions to ask during interview
+    customQuestions: {
+      bug: [
+        'Are you using any browser extensions?',
+        'Did this work before a recent update?',
+      ],
+      feedback: [
+        'How urgent is this for your workflow?',
+        'Would a workaround help in the meantime?',
+      ],
+    },
+    
+    // Additional instructions for the AI
+    additionalInstructions: 'Our users are security professionals, so technical terms are okay.',
+  }}
+/>
+```
+
+### InterviewContext Type
+
+```typescript
+interface InterviewContext {
+  /** Application/product name (e.g., "Logsign SIEM") */
+  appName?: string;
+  
+  /** Brief description of what the app does */
+  appDescription?: string;
+  
+  /** Feature areas/modules in the app */
+  featureAreas?: Array<{
+    name: string;
+    description?: string;
+  }>;
+  
+  /** Known issues or FAQ items to help detect duplicates */
+  knownIssues?: Array<{
+    title: string;
+    description?: string;
+  }>;
+  
+  /** Domain-specific questions to include in the interview */
+  customQuestions?: {
+    bug?: string[];      // Extra questions for bug reports
+    feedback?: string[]; // Extra questions for feedback
+  };
+  
+  /** Free-form text for any other context the agent should know */
+  additionalInstructions?: string;
+}
+```
+
+### How It Works
+
+1. **User clicks the bug report button** - The modal opens with an "AI Interview Mode" toggle
+2. **Interview starts** - The AI greets the user and asks what went wrong (for bugs) or what idea they have (for feedback)
+3. **Conversational Q&A** - The AI asks 3-5 clarifying questions to understand the issue
+4. **Report generated** - The AI generates a well-structured report with title, description, severity/priority, and reproduction steps
+5. **Review and submit** - The user can review and edit the generated report before submitting
+
+### Interview Input Types
+
+The AI can ask for input in three formats:
+
+- **Text** - Open-ended questions (single line or multiline)
+- **Choice** - Select from predefined options (e.g., feature areas, frequency)
+- **Form** - Multiple fields at once (rarely used)
+
+### Fallback Behavior
+
+- If `OPENROUTER_API_KEY` is not configured, interview mode will show an error and users can switch to the form
+- Users can always toggle between "AI Interview" and "Quick Form" modes
+- Screenshots and browser diagnostics are still captured automatically in interview mode
 
 ## AI Analysis
 
@@ -376,6 +591,8 @@ The component creates these tables:
 - `bugReports` - Bug report submissions
 - `feedback` - Feedback submissions
 - `supportTeams` - Team configuration for notification routing
+- `feedbackInputRequests` - Pending user input requests during AI interviews
+- `interviewSessions` - Interview state and generated reports
 
 ## License
 
