@@ -129,6 +129,18 @@ export const inputConfigValidator = v.object({
   }))),
 });
 
+// ===== Counter Type Validator =====
+
+/**
+ * Counter type for ticket numbers
+ */
+export const counterTypeValidator = v.union(
+  v.literal("bug"),
+  v.literal("feedback")
+);
+
+export type CounterType = "bug" | "feedback";
+
 // ===== Schema =====
 
 export default defineSchema({
@@ -171,6 +183,8 @@ export default defineSchema({
     aiAnalyzedAt: v.optional(v.number()),
     aiThreadId: v.optional(v.string()),
     notificationsSentAt: v.optional(v.number()),
+    // Ticket number (e.g., "BUG-2025-001")
+    ticketNumber: v.optional(v.string()),
     // Timestamps
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -180,7 +194,8 @@ export default defineSchema({
     .index("by_reporter", ["reporterType", "reporterId"])
     .index("by_created", ["createdAt"])
     .index("by_archived", ["isArchived"])
-    .index("by_ai_analyzed", ["aiAnalyzedAt"]),
+    .index("by_ai_analyzed", ["aiAnalyzedAt"])
+    .index("by_ticket_number", ["ticketNumber"]),
 
   /**
    * Feedback - feature requests, change requests, and general feedback
@@ -222,6 +237,8 @@ export default defineSchema({
     aiAnalyzedAt: v.optional(v.number()),
     aiThreadId: v.optional(v.string()),
     notificationsSentAt: v.optional(v.number()),
+    // Ticket number (e.g., "FB-2025-001")
+    ticketNumber: v.optional(v.string()),
     // Timestamps
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -232,7 +249,8 @@ export default defineSchema({
     .index("by_reporter", ["reporterType", "reporterId"])
     .index("by_created", ["createdAt"])
     .index("by_archived", ["isArchived"])
-    .index("by_ai_analyzed", ["aiAnalyzedAt"]),
+    .index("by_ai_analyzed", ["aiAnalyzedAt"])
+    .index("by_ticket_number", ["ticketNumber"]),
 
   /**
    * Support Teams - configure teams for notification routing
@@ -300,4 +318,36 @@ export default defineSchema({
     .index("by_thread", ["threadId"])
     .index("by_reporter", ["reporterType", "reporterId"])
     .index("by_created", ["createdAt"]),
+
+  /**
+   * Counters - track sequential numbers for ticket IDs
+   */
+  ticketCounters: defineTable({
+    type: counterTypeValidator,
+    year: v.number(),
+    nextNumber: v.number(),
+  })
+    .index("by_type_year", ["type", "year"]),
+
+  /**
+   * API Keys - for accessing the HTTP endpoint
+   */
+  apiKeys: defineTable({
+    // The hashed key (SHA-256)
+    keyHash: v.string(),
+    // First 8 chars of the key for identification (e.g., "fb_abc123")
+    keyPrefix: v.string(),
+    // Human-readable name
+    name: v.string(),
+    // Optional expiration
+    expiresAt: v.optional(v.number()),
+    // Revocation status
+    isRevoked: v.boolean(),
+    revokedAt: v.optional(v.number()),
+    // Timestamps
+    createdAt: v.number(),
+  })
+    .index("by_key_hash", ["keyHash"])
+    .index("by_key_prefix", ["keyPrefix"])
+    .index("by_revoked", ["isRevoked"]),
 });

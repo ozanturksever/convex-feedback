@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation } from "./_generated/server";
+import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
   feedbackTypeValidator,
@@ -42,6 +42,7 @@ const feedbackReturnValidator = v.object({
   aiAnalyzedAt: v.optional(v.number()),
   aiThreadId: v.optional(v.string()),
   notificationsSentAt: v.optional(v.number()),
+  ticketNumber: v.optional(v.string()),
 });
 
 /**
@@ -80,6 +81,27 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const now = Date.now();
 
+    // Generate ticket number
+    const year = new Date().getFullYear();
+    const counter = await ctx.db
+      .query("ticketCounters")
+      .withIndex("by_type_year", (q) => q.eq("type", "feedback").eq("year", year))
+      .unique();
+
+    let nextNumber: number;
+    if (counter) {
+      nextNumber = counter.nextNumber;
+      await ctx.db.patch(counter._id, { nextNumber: nextNumber + 1 });
+    } else {
+      nextNumber = 1;
+      await ctx.db.insert("ticketCounters", {
+        type: "feedback",
+        year,
+        nextNumber: 2,
+      });
+    }
+    const ticketNumber = `FB-${year}-${nextNumber.toString().padStart(4, "0")}`;
+
     const feedbackId = await ctx.db.insert("feedback", {
       type: args.type,
       title: args.title,
@@ -98,6 +120,7 @@ export const create = mutation({
       viewportWidth: args.viewportWidth,
       viewportHeight: args.viewportHeight,
       networkState: args.networkState,
+      ticketNumber,
       createdAt: now,
       updatedAt: now,
     });
@@ -366,5 +389,115 @@ export const markNotificationsSent = internalMutation({
       updatedAt: Date.now(),
     });
     return null;
+  },
+});
+
+/**
+ * Internal query to list feedback (for HTTP API).
+ */
+export const listInternal = internalQuery({
+  args: {
+    status: v.optional(feedbackStatusValidator),
+    type: v.optional(feedbackTypeValidator),
+    priority: v.optional(feedbackPriorityValidator),
+    includeArchived: v.optional(v.boolean()),
+    limit: v.optional(v.number()),
+  },
+  returns: v.array(feedbackReturnValidator),
+  handler: async (ctx, args) => {
+    const limit = args.limit ?? 50;
+    const includeArchived = args.includeArchived ?? false;
+
+    let results;
+    if (args.status) {
+      const status = args.status;
+      results = await ctx.db
+        .query("feedback")
+        .withIndex("by_status", (q) => q.eq("status", status))
+        .order("desc")
+        .take(limit * 2);
+    } else if (args.type) {
+      const type = args.type;
+      results = await ctx.db
+        .query("feedback")
+        .withIndex("by_type", (q) => q.eq("type", type))
+        .order("desc")
+        .take(limit * 2);
+    } else if (args.priority) {
+      const priority = args.priority;
+      results = await ctx.db
+        .query("feedback")
+        .withIndex("by_priority", (q) => q.eq("priority", priority))
+        .order("desc")
+        .take(limit * 2);
+    } else {
+      results = await ctx.db
+        .query("feedback")
+        .withIndex("by_created")
+        .order("desc")
+        .take(limit * 2);
+    }
+
+    if (!includeArchived) {
+      results = results.filter((r) => !r.isArchived);
+    }
+
+    return results.slice(0, limit);
+  },
+});
+
+/**
+ * Internal mutation to archive/unarchive feedback by ticket number (for HTTP API).
+ */
+export const setArchivedByTicketNumber = internalMutation({
+  args: {
+    ticketNumber: v.string(),
+    isArchived: v.boolean(),
+  },
+  returns: v.union(v.object({ success: v.boolean(), ticketNumber: v.string(), isArchived: v.boolean() }), v.null()),
+  handler: async (ctx, args) => {
+    const feedback = await ctx.db
+      .query("feedback")
+      .withIndex("by_ticket_number", (q) => q.eq("ticketNumber", args.ticketNumber))
+      .unique();
+
+    if (!feedback) {
+      return null;
+    }
+
+    await ctx.db.patch(feedback._id, {
+      isArchived: args.isArchived,
+      updatedAt: Date.now(),
+    });
+
+    return { success: true, ticketNumber: args.ticketNumber, isArchived: args.isArchived };
+  },
+});
+
+/**
+ * Internal mutation to update feedback status by ticket number (for HTTP API).
+ */
+export const updateStatusByTicketNumber = internalMutation({
+  args: {
+    ticketNumber: v.string(),
+    status: feedbackStatusValidator,
+  },
+  returns: v.union(v.object({ success: v.boolean(), ticketNumber: v.string() }), v.null()),
+  handler: async (ctx, args) => {
+    const feedback = await ctx.db
+      .query("feedback")
+      .withIndex("by_ticket_number", (q) => q.eq("ticketNumber", args.ticketNumber))
+      .unique();
+
+    if (!feedback) {
+      return null;
+    }
+
+    await ctx.db.patch(feedback._id, {
+      status: args.status,
+      updatedAt: Date.now(),
+    });
+
+    return { success: true, ticketNumber: args.ticketNumber };
   },
 });

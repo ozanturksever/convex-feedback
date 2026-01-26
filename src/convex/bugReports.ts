@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation } from "./_generated/server";
+import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
   bugSeverityValidator,
@@ -41,6 +41,7 @@ const bugReportReturnValidator = v.object({
   aiAnalyzedAt: v.optional(v.number()),
   aiThreadId: v.optional(v.string()),
   notificationsSentAt: v.optional(v.number()),
+  ticketNumber: v.optional(v.string()),
 });
 
 /**
@@ -78,6 +79,27 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const now = Date.now();
 
+    // Generate ticket number
+    const year = new Date().getFullYear();
+    const counter = await ctx.db
+      .query("ticketCounters")
+      .withIndex("by_type_year", (q) => q.eq("type", "bug").eq("year", year))
+      .unique();
+
+    let nextNumber: number;
+    if (counter) {
+      nextNumber = counter.nextNumber;
+      await ctx.db.patch(counter._id, { nextNumber: nextNumber + 1 });
+    } else {
+      nextNumber = 1;
+      await ctx.db.insert("ticketCounters", {
+        type: "bug",
+        year,
+        nextNumber: 2,
+      });
+    }
+    const ticketNumber = `BUG-${year}-${nextNumber.toString().padStart(4, "0")}`;
+
     const reportId = await ctx.db.insert("bugReports", {
       title: args.title,
       description: args.description,
@@ -95,6 +117,7 @@ export const create = mutation({
       viewportWidth: args.viewportWidth,
       viewportHeight: args.viewportHeight,
       networkState: args.networkState,
+      ticketNumber,
       createdAt: now,
       updatedAt: now,
     });
@@ -343,6 +366,108 @@ export const updateWithAnalysis = internalMutation({
       updatedAt: Date.now(),
     });
     return null;
+  },
+});
+
+/**
+ * Internal query to list bug reports (for HTTP API).
+ */
+export const listInternal = internalQuery({
+  args: {
+    status: v.optional(bugStatusValidator),
+    severity: v.optional(bugSeverityValidator),
+    includeArchived: v.optional(v.boolean()),
+    limit: v.optional(v.number()),
+  },
+  returns: v.array(bugReportReturnValidator),
+  handler: async (ctx, args) => {
+    const limit = args.limit ?? 50;
+    const includeArchived = args.includeArchived ?? false;
+
+    let reports;
+    if (args.status) {
+      const status = args.status;
+      reports = await ctx.db
+        .query("bugReports")
+        .withIndex("by_status", (q) => q.eq("status", status))
+        .order("desc")
+        .take(limit * 2);
+    } else if (args.severity) {
+      const severity = args.severity;
+      reports = await ctx.db
+        .query("bugReports")
+        .withIndex("by_severity", (q) => q.eq("severity", severity))
+        .order("desc")
+        .take(limit * 2);
+    } else {
+      reports = await ctx.db
+        .query("bugReports")
+        .withIndex("by_created")
+        .order("desc")
+        .take(limit * 2);
+    }
+
+    if (!includeArchived) {
+      reports = reports.filter((r) => !r.isArchived);
+    }
+
+    return reports.slice(0, limit);
+  },
+});
+
+/**
+ * Internal mutation to update bug report status by ticket number (for HTTP API).
+ */
+export const updateStatusByTicketNumber = internalMutation({
+  args: {
+    ticketNumber: v.string(),
+    status: bugStatusValidator,
+  },
+  returns: v.union(v.object({ success: v.boolean(), ticketNumber: v.string() }), v.null()),
+  handler: async (ctx, args) => {
+    const report = await ctx.db
+      .query("bugReports")
+      .withIndex("by_ticket_number", (q) => q.eq("ticketNumber", args.ticketNumber))
+      .unique();
+
+    if (!report) {
+      return null;
+    }
+
+    await ctx.db.patch(report._id, {
+      status: args.status,
+      updatedAt: Date.now(),
+    });
+
+    return { success: true, ticketNumber: args.ticketNumber };
+  },
+});
+
+/**
+ * Internal mutation to archive/unarchive bug report by ticket number (for HTTP API).
+ */
+export const setArchivedByTicketNumber = internalMutation({
+  args: {
+    ticketNumber: v.string(),
+    isArchived: v.boolean(),
+  },
+  returns: v.union(v.object({ success: v.boolean(), ticketNumber: v.string(), isArchived: v.boolean() }), v.null()),
+  handler: async (ctx, args) => {
+    const report = await ctx.db
+      .query("bugReports")
+      .withIndex("by_ticket_number", (q) => q.eq("ticketNumber", args.ticketNumber))
+      .unique();
+
+    if (!report) {
+      return null;
+    }
+
+    await ctx.db.patch(report._id, {
+      isArchived: args.isArchived,
+      updatedAt: Date.now(),
+    });
+
+    return { success: true, ticketNumber: args.ticketNumber, isArchived: args.isArchived };
   },
 });
 

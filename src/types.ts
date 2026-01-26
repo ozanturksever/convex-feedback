@@ -171,6 +171,7 @@ export interface InterviewState {
 export interface BugReport {
   _id: string;
   _creationTime: number;
+  ticketNumber?: string;
   title: string;
   description: string;
   severity: 'low' | 'medium' | 'high' | 'critical';
@@ -208,6 +209,7 @@ export interface BugReport {
 export interface Feedback {
   _id: string;
   _creationTime: number;
+  ticketNumber?: string;
   type: 'feature_request' | 'change_request' | 'general';
   title: string;
   description: string;
@@ -240,6 +242,31 @@ export interface Feedback {
 }
 
 /**
+ * API Key document type (without the actual key)
+ */
+export interface ApiKey {
+  _id: string;
+  keyPrefix: string;
+  name: string;
+  expiresAt?: number;
+  isRevoked: boolean;
+  revokedAt?: number;
+  createdAt: number;
+  isExpired: boolean;
+}
+
+/**
+ * API Key creation result (includes the full key)
+ */
+export interface ApiKeyCreated {
+  key: string;
+  keyPrefix: string;
+  name: string;
+  expiresAt: number | null;
+  createdAt: number;
+}
+
+/**
  * Support team document type
  */
 export interface SupportTeam {
@@ -252,4 +279,15 @@ export interface SupportTeam {
   isActive: boolean;
   createdAt: number;
   updatedAt: number;
+}
+
+/**
+ * Options for registering feedback HTTP routes
+ */
+export interface RegisterFeedbackRoutesOptions {
+  /**
+   * Optional path prefix for all routes (e.g., "/feedback" -> "/feedback/api/items")
+   * Default: "" (no prefix)
+   */
+  pathPrefix?: string;
 }

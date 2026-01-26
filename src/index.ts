@@ -22,7 +22,29 @@
  * export default app;
  * ```
  *
- * 2. Pass API keys when creating bug reports/feedback:
+ * 2. Register HTTP routes in your `convex/http.ts` (optional, for ticket API):
+ *
+ * ```typescript
+ * import { httpRouter } from "convex/server";
+ * import { registerFeedbackRoutes } from "@convex-dev/feedback";
+ *
+ * const http = httpRouter();
+ *
+ * // Register feedback API routes
+ * registerFeedbackRoutes(http, { pathPrefix: "/feedback" });
+ *
+ * // Your other routes...
+ * export default http;
+ * ```
+ *
+ * This registers these endpoints:
+ * - GET  /feedback/api/prompt/{ticketNumber} - Fetch AI prompt
+ * - GET  /feedback/api/items - List items
+ * - GET  /feedback/api/items/{ticketNumber} - Get single item
+ * - PATCH /feedback/api/items/{ticketNumber}/status - Update status
+ * - PATCH /feedback/api/items/{ticketNumber}/archive - Archive/unarchive
+ *
+ * 3. Pass API keys when creating bug reports/feedback:
  *
  * **Important:** Convex components don't inherit environment variables from the
  * parent app. You must pass the API keys when calling the component's create
@@ -140,12 +162,22 @@ export type FeedbackPriority = 'nice_to_have' | 'important' | 'critical';
 export type FeedbackStatus = 'open' | 'under_review' | 'planned' | 'in_progress' | 'completed' | 'declined';
 export type ReporterType = 'staff' | 'customer';
 export type Effort = 'low' | 'medium' | 'high';
+export type CounterType = 'bug' | 'feedback';
+export type PromptTemplate = 'fix' | 'implement' | 'analyze' | 'codebuff';
+
+// Re-export HTTP registration helper
+export { registerFeedbackRoutes } from './convex/http';
+
+// Re-export HTTP options type from types
+export type { RegisterFeedbackRoutesOptions } from './types';
 
 // Export document types
 export type {
   BugReport,
   Feedback,
   SupportTeam,
+  ApiKey,
+  ApiKeyCreated,
   // Interview types
   InterviewContext,
   FeatureArea,

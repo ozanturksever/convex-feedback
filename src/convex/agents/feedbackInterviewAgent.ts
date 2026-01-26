@@ -591,14 +591,12 @@ export const startBugInterview = action({
     });
 
     // Start the interview
+    // Note: Tools look up session by threadId, so we don't need to pass sessionId via customCtx
     let result;
     try {
       result = await dynamicAgent.generateText(
         ctx,
-        { 
-          threadId,
-          customCtx: { sessionId },
-        },
+        { threadId },
         { prompt: "Start the bug report interview. Greet the user briefly and ask what bug or issue they encountered." }
       );
     } catch (error) {
@@ -722,14 +720,12 @@ export const startFeedbackInterview = action({
     });
 
     // Start the interview
+    // Note: Tools look up session by threadId, so we don't need to pass sessionId via customCtx
     let result;
     try {
       result = await dynamicAgent.generateText(
         ctx,
-        { 
-          threadId,
-          customCtx: { sessionId },
-        },
+        { threadId },
         { prompt: "Start the feedback interview. Greet the user briefly and ask about their idea or suggestion." }
       );
     } catch (error) {
@@ -871,14 +867,12 @@ export const continueInterview = action({
     });
 
     // Continue the agent
+    // Note: Tools look up session by threadId, so we don't need to pass sessionId via customCtx
     let result;
     try {
       result = await dynamicAgent.generateText(
         ctx,
-        { 
-          threadId: args.threadId,
-          customCtx: { sessionId: args.sessionId },
-        },
+        { threadId: args.threadId },
         {
           prompt: `The user responded: ${args.response}
 
