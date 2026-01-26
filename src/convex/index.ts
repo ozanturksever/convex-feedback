@@ -8,6 +8,8 @@
 export * as bugReports from './bugReports';
 export * as feedback from './feedback';
 export * as supportTeams from './supportTeams';
+export * as inputRequests from './inputRequests';
+export * as agents from './agents';
 
 // Re-export schema types and validators
 export {
