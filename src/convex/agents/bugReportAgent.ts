@@ -19,32 +19,23 @@ import { components, internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../_generated/server";
 import type { BugSeverity, Effort } from "../schema";
 
-// Create OpenRouter provider
-const openrouter = createOpenAICompatible({
-  name: "openrouter",
-  baseURL: "https://openrouter.ai/api/v1",
-  headers: {
-    Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-  },
-});
+// Helper to create OpenRouter provider dynamically
+// This is created dynamically because Convex components don't inherit parent env vars
+function createOpenRouterProvider(apiKey: string) {
+  return createOpenAICompatible({
+    name: "openrouter",
+    baseURL: "https://openrouter.ai/api/v1",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+  });
+}
 
 // Agent name constant
 const AGENT_NAME = "Bug Report Analyst";
 
-// ============================================================================
-// Agent Definition
-// ============================================================================
-
-/**
- * Bug Report Analysis Agent
- *
- * Analyzes bug report submissions and generates comprehensive analysis.
- */
-export const bugReportAgent = new Agent(components.agent, {
-  name: AGENT_NAME,
-  languageModel: openrouter.languageModel("anthropic/claude-sonnet-4"),
-
-  instructions: `You are the Bug Report Analyst, an AI assistant that analyzes bug report submissions.
+// Agent instructions (shared between dynamic agent instances)
+const BUG_REPORT_AGENT_INSTRUCTIONS = `You are the Bug Report Analyst, an AI assistant that analyzes bug report submissions.
 
 When given a bug report, you will:
 1. **Summarize** the bug in 2-3 clear sentences
@@ -74,11 +65,7 @@ Always respond in the following JSON format:
 - Reproduction steps should be specific and actionable
 - Suggested fix should be practical and implementable
 - Effort estimation should account for investigation, fix, testing, and deployment
-- Severity should reflect user impact and business criticality`,
-
-  tools: {},
-  maxSteps: 3,
-});
+- Severity should reflect user impact and business criticality`;
 
 // ============================================================================
 // Internal Queries
@@ -142,7 +129,8 @@ export const processBugReport = internalAction({
   }),
   handler: async (ctx, args): Promise<{ success: boolean; error?: string }> => {
     // Check if OpenRouter API key is configured
-    if (!process.env.OPENROUTER_API_KEY) {
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) {
       console.log("OPENROUTER_API_KEY not configured, skipping AI analysis");
       // Still try to send notifications without AI analysis
       try {
@@ -168,6 +156,18 @@ export const processBugReport = internalAction({
     // Create a thread for this analysis
     const threadId = await createThread(ctx, components.agent, {
       title: `Bug Report Analysis: ${bugReport.title}`,
+    });
+
+    // Create OpenRouter provider dynamically with the API key
+    const openrouter = createOpenRouterProvider(apiKey);
+
+    // Create agent dynamically to ensure API key is available at runtime
+    const bugReportAgent = new Agent(components.agent, {
+      name: AGENT_NAME,
+      languageModel: openrouter.languageModel("anthropic/claude-sonnet-4"),
+      instructions: BUG_REPORT_AGENT_INSTRUCTIONS,
+      tools: {},
+      maxSteps: 3,
     });
 
     // Build the prompt for analysis

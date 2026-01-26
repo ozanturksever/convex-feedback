@@ -18,32 +18,23 @@ import { components, internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../_generated/server";
 import type { FeedbackPriority, Effort } from "../schema";
 
-// Create OpenRouter provider
-const openrouter = createOpenAICompatible({
-  name: "openrouter",
-  baseURL: "https://openrouter.ai/api/v1",
-  headers: {
-    Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-  },
-});
+// Helper to create OpenRouter provider dynamically
+// This is created dynamically because Convex components don't inherit parent env vars
+function createOpenRouterProvider(apiKey: string) {
+  return createOpenAICompatible({
+    name: "openrouter",
+    baseURL: "https://openrouter.ai/api/v1",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+  });
+}
 
 // Agent name constant
 const AGENT_NAME = "Feedback Analyst";
 
-// ============================================================================
-// Agent Definition
-// ============================================================================
-
-/**
- * Feedback Analysis Agent
- *
- * Analyzes feedback submissions and generates comprehensive reports.
- */
-export const feedbackAgent = new Agent(components.agent, {
-  name: AGENT_NAME,
-  languageModel: openrouter.languageModel("anthropic/claude-sonnet-4"),
-
-  instructions: `You are the Feedback Analyst, an AI assistant that analyzes user feedback submissions.
+// Agent instructions (shared between dynamic agent instances)
+const FEEDBACK_AGENT_INSTRUCTIONS = `You are the Feedback Analyst, an AI assistant that analyzes user feedback submissions.
 
 When given feedback, you will:
 1. **Summarize** the feedback in 2-3 clear sentences
@@ -70,11 +61,7 @@ Always respond in the following JSON format:
 - Consider both technical and business impact
 - Action items should be specific and actionable
 - Effort estimation should account for development, testing, and deployment
-- Priority should reflect urgency and user impact`,
-
-  tools: {},
-  maxSteps: 3,
-});
+- Priority should reflect urgency and user impact`;
 
 // ============================================================================
 // Internal Queries
@@ -138,7 +125,8 @@ export const processFeedback = internalAction({
   }),
   handler: async (ctx, args): Promise<{ success: boolean; error?: string }> => {
     // Check if OpenRouter API key is configured
-    if (!process.env.OPENROUTER_API_KEY) {
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) {
       console.log("OPENROUTER_API_KEY not configured, skipping AI analysis");
       // Still try to send notifications without AI analysis
       try {
@@ -164,6 +152,18 @@ export const processFeedback = internalAction({
     // Create a thread for this analysis
     const threadId = await createThread(ctx, components.agent, {
       title: `Feedback Analysis: ${feedback.title}`,
+    });
+
+    // Create OpenRouter provider dynamically with the API key
+    const openrouter = createOpenRouterProvider(apiKey);
+
+    // Create agent dynamically to ensure API key is available at runtime
+    const feedbackAgent = new Agent(components.agent, {
+      name: AGENT_NAME,
+      languageModel: openrouter.languageModel("anthropic/claude-sonnet-4"),
+      instructions: FEEDBACK_AGENT_INSTRUCTIONS,
+      tools: {},
+      maxSteps: 3,
     });
 
     // Build the prompt for analysis
