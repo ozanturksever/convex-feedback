@@ -22,7 +22,23 @@
  * export default app;
  * ```
  *
- * 2. Set required environment variables in your Convex dashboard:
+ * 2. Pass API keys when creating bug reports/feedback:
+ *
+ * **Important:** Convex components don't inherit environment variables from the
+ * parent app. You must pass the API keys when calling the component's create
+ * mutations:
+ *
+ * ```typescript
+ * // In your parent app wrapper function:
+ * await ctx.runMutation(components.feedback.bugReports.create, {
+ *   ...args,
+ *   openRouterApiKey: process.env.OPENROUTER_API_KEY,
+ *   resendApiKey: process.env.RESEND_API_KEY,
+ *   resendFromEmail: process.env.RESEND_FROM_EMAIL,
+ * });
+ * ```
+ *
+ * The following environment variables should be set in your Convex dashboard:
  * - `OPENROUTER_API_KEY` - For AI analysis (optional)
  * - `RESEND_API_KEY` - For email notifications (optional)
  * - `RESEND_FROM_EMAIL` - From address for emails (optional)

@@ -16,7 +16,7 @@ import { v } from "convex/values";
 import { Agent, createThread } from "@convex-dev/agent";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { components, internal } from "../_generated/api";
-import { internalAction, internalQuery } from "../_generated/server";
+import { action, internalAction, internalQuery } from "../_generated/server";
 import type { BugSeverity, Effort } from "../schema";
 
 // Helper to create OpenRouter provider dynamically
@@ -122,14 +122,18 @@ export const getBugReportForAnalysis = internalQuery({
 export const processBugReport = internalAction({
   args: {
     bugReportId: v.id("bugReports"),
+    // Optional API keys - passed from parent app since components don't inherit env vars
+    openRouterApiKey: v.optional(v.string()),
+    resendApiKey: v.optional(v.string()),
+    resendFromEmail: v.optional(v.string()),
   },
   returns: v.object({
     success: v.boolean(),
     error: v.optional(v.string()),
   }),
   handler: async (ctx, args): Promise<{ success: boolean; error?: string }> => {
-    // Check if OpenRouter API key is configured
-    const apiKey = process.env.OPENROUTER_API_KEY;
+    // Check if OpenRouter API key is configured - prefer args (from parent app), fallback to env
+    const apiKey = args.openRouterApiKey || process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
       console.log("OPENROUTER_API_KEY not configured, skipping AI analysis");
       // Still try to send notifications without AI analysis
@@ -137,6 +141,8 @@ export const processBugReport = internalAction({
         await ctx.runAction(internal.emails.bugReportEmails.sendBugReportNotifications, {
           reportId: args.bugReportId,
           analysis: null,
+          resendApiKey: args.resendApiKey,
+          resendFromEmail: args.resendFromEmail,
         });
       } catch {
         console.log("Email notifications not configured");
@@ -262,6 +268,8 @@ Provide your analysis in the JSON format specified.`;
           suggestedFix: analysis.suggestedFix,
           estimatedEffort: analysis.estimatedEffort,
         },
+        resendApiKey: args.resendApiKey,
+        resendFromEmail: args.resendFromEmail,
       });
 
       // Mark notifications as sent
@@ -273,5 +281,31 @@ Provide your analysis in the JSON format specified.`;
     }
 
     return { success: true };
+  },
+});
+
+/**
+ * Public wrapper for processBugReport that can be called from parent app.
+ * Accepts optional API keys since Convex components don't inherit parent env vars.
+ */
+export const processBugReportPublic = action({
+  args: {
+    bugReportId: v.id("bugReports"),
+    openRouterApiKey: v.optional(v.string()),
+    resendApiKey: v.optional(v.string()),
+    resendFromEmail: v.optional(v.string()),
+  },
+  returns: v.object({
+    success: v.boolean(),
+    error: v.optional(v.string()),
+  }),
+  handler: async (ctx, args): Promise<{ success: boolean; error?: string }> => {
+    // Delegate to the internal action
+    return await ctx.runAction(internal.agents.bugReportAgent.processBugReport, {
+      bugReportId: args.bugReportId,
+      openRouterApiKey: args.openRouterApiKey,
+      resendApiKey: args.resendApiKey,
+      resendFromEmail: args.resendFromEmail,
+    });
   },
 });

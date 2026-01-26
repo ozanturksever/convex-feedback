@@ -68,6 +68,13 @@ export const create = mutation({
     viewportWidth: v.number(),
     viewportHeight: v.number(),
     networkState: v.string(),
+    // When true, skip auto-scheduling of AI analysis/email notifications
+    // Use this when the parent app will handle processing with its own API keys
+    skipAutoProcess: v.optional(v.boolean()),
+    // Optional API keys - pass from parent app since components don't inherit env vars
+    openRouterApiKey: v.optional(v.string()),
+    resendApiKey: v.optional(v.string()),
+    resendFromEmail: v.optional(v.string()),
   },
   returns: v.id("feedback"),
   handler: async (ctx, args) => {
@@ -96,13 +103,20 @@ export const create = mutation({
     });
 
     // Schedule AI analysis and email notifications (runs immediately)
-    try {
-      await ctx.scheduler.runAfter(0, internal.agents.feedbackAgent.processFeedback, {
-        feedbackId,
-      });
-    } catch {
-      // AI agent not available, continue without analysis
-      console.log("AI agent not configured, skipping analysis");
+    // Skip if parent app will handle processing with its own API keys
+    if (!args.skipAutoProcess) {
+      try {
+        await ctx.scheduler.runAfter(0, internal.agents.feedbackAgent.processFeedback, {
+          feedbackId,
+          // Forward API keys from parent app (components don't inherit env vars)
+          openRouterApiKey: args.openRouterApiKey,
+          resendApiKey: args.resendApiKey,
+          resendFromEmail: args.resendFromEmail,
+        });
+      } catch {
+        // AI agent not available, continue without analysis
+        console.log("AI agent not configured, skipping analysis");
+      }
     }
 
     return feedbackId;

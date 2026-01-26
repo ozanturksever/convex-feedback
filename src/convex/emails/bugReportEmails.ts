@@ -347,6 +347,9 @@ export const sendBugReportNotifications = internalAction({
       }),
       v.null()
     ),
+    // Optional API keys - passed from parent app since components don't inherit env vars
+    resendApiKey: v.optional(v.string()),
+    resendFromEmail: v.optional(v.string()),
   },
   returns: v.object({
     success: v.boolean(),
@@ -363,8 +366,8 @@ export const sendBugReportNotifications = internalAction({
     teamEmailsSent: number;
     error?: string;
   }> => {
-    // Check for Resend API key
-    const resendApiKey = process.env.RESEND_API_KEY;
+    // Check for Resend API key - prefer args (from parent app), fallback to env
+    const resendApiKey = args.resendApiKey || process.env.RESEND_API_KEY;
     if (!resendApiKey) {
       console.warn("RESEND_API_KEY not configured. Skipping email notifications.");
       return {
@@ -376,7 +379,7 @@ export const sendBugReportNotifications = internalAction({
     }
 
     const resend = new Resend(resendApiKey);
-    const fromEmail = process.env.RESEND_FROM_EMAIL || "bugs@resend.dev";
+    const fromEmail = args.resendFromEmail || process.env.RESEND_FROM_EMAIL || "bugs@resend.dev";
 
     // Get bug report data
     const report = await ctx.runQuery(

@@ -328,6 +328,9 @@ export const sendFeedbackNotifications = internalAction({
       }),
       v.null()
     ),
+    // Optional API keys - passed from parent app since components don't inherit env vars
+    resendApiKey: v.optional(v.string()),
+    resendFromEmail: v.optional(v.string()),
   },
   returns: v.object({
     success: v.boolean(),
@@ -344,8 +347,8 @@ export const sendFeedbackNotifications = internalAction({
     teamEmailsSent: number;
     error?: string;
   }> => {
-    // Check for Resend API key
-    const resendApiKey = process.env.RESEND_API_KEY;
+    // Check for Resend API key - prefer args (from parent app), fallback to env
+    const resendApiKey = args.resendApiKey || process.env.RESEND_API_KEY;
     if (!resendApiKey) {
       console.warn("RESEND_API_KEY not configured. Skipping email notifications.");
       return {
@@ -357,7 +360,7 @@ export const sendFeedbackNotifications = internalAction({
     }
 
     const resend = new Resend(resendApiKey);
-    const fromEmail = process.env.RESEND_FROM_EMAIL || "feedback@resend.dev";
+    const fromEmail = args.resendFromEmail || process.env.RESEND_FROM_EMAIL || "feedback@resend.dev";
 
     // Get feedback data
     const feedback = await ctx.runQuery(internal.emails.feedbackEmails.getFeedbackForEmail, {
