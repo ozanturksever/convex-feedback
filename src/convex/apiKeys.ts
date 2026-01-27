@@ -191,6 +191,38 @@ export const rotate = mutation({
 });
 
 /**
+ * Validate an API key (public - for use by consumer apps via component API).
+ * Returns true if valid and not expired/revoked.
+ */
+export const validate = query({
+  args: {
+    apiKey: v.string(),
+  },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const keyHash = await hashApiKey(args.apiKey);
+    const apiKeyDoc = await ctx.db
+      .query("apiKeys")
+      .withIndex("by_key_hash", (q) => q.eq("keyHash", keyHash))
+      .unique();
+
+    if (!apiKeyDoc) {
+      return false;
+    }
+
+    if (apiKeyDoc.isRevoked) {
+      return false;
+    }
+
+    if (apiKeyDoc.expiresAt !== undefined && apiKeyDoc.expiresAt < Date.now()) {
+      return false;
+    }
+
+    return true;
+  },
+});
+
+/**
  * Validate an API key (internal use for HTTP endpoint).
  * Returns true if valid and not expired/revoked.
  */
