@@ -866,25 +866,39 @@ export function BugReportButton({
           {/* Interview Chat UI */}
           {inputMode === 'interview' && enableInterview ? (
             <Box>
-              {/* Switch to Manual Form option */}
-              {interviewState.threadId && (
-                <Alert 
-                  color="gray" 
-                  variant="light" 
-                  mb="md"
-                  styles={{ message: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }}
+              {/* Cancel Interview Bar - always visible when interview is active or loading */}
+              {(interviewState.threadId || interviewState.isThinking) && (
+                <Paper 
+                  withBorder 
+                  p="sm" 
+                  mb="md" 
+                  radius="md"
+                  style={{ 
+                    backgroundColor: 'var(--mantine-color-orange-light)',
+                    borderColor: 'var(--mantine-color-orange-4)'
+                  }}
                 >
                   <Group justify="space-between" w="100%">
-                    <Text size="sm">Want to fill out the form manually instead?</Text>
-                    <Button 
-                      variant="subtle" 
-                      size="xs" 
-                      onClick={() => handleInputModeChange(false)}
-                    >
-                      Switch to Manual Form
-                    </Button>
+                    <Group gap="xs">
+                      <Text size="sm" fw={500}>
+                        {interviewState.isThinking && !interviewState.threadId
+                          ? 'Starting AI interview...'
+                          : 'AI Interview in progress'}
+                      </Text>
+                    </Group>
+                    <Tooltip label="Cancel interview and use manual form" position="left">
+                      <Button 
+                        variant="light"
+                        color="orange"
+                        size="xs" 
+                        leftSection={<IconX size={14} />}
+                        onClick={() => handleInputModeChange(false)}
+                      >
+                        Cancel Interview
+                      </Button>
+                    </Tooltip>
                   </Group>
-                </Alert>
+                </Paper>
               )}
               <InterviewChat
                 messages={interviewState.messages}
