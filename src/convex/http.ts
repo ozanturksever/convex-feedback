@@ -108,7 +108,7 @@ export function registerFeedbackRoutes(
 
   // GET /api/prompt/{ticketNumber}
   router.route({
-    path: `${prefix}/api/prompt/{ticketNumber}`,
+    path: `${prefix}/api/prompt/:ticketNumber`,
     method: "GET",
     handler: httpAction(async (ctx, request) => {
     // Validate API key
@@ -275,7 +275,7 @@ export function registerFeedbackRoutes(
  * - 404: { error: "Not found" }
  */
   router.route({
-    path: `${prefix}/api/items/{ticketNumber}`,
+    path: `${prefix}/api/items/:ticketNumber`,
     method: "GET",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
@@ -458,7 +458,7 @@ export function registerFeedbackRoutes(
  * - 404: { error: "Not found" }
  */
   router.route({
-    path: `${prefix}/api/items/{ticketNumber}/status`,
+    path: `${prefix}/api/items/:ticketNumber/status`,
     method: "PATCH",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
@@ -583,7 +583,7 @@ export function registerFeedbackRoutes(
  * - 404: { error: "Not found" }
  */
   router.route({
-    path: `${prefix}/api/items/{ticketNumber}/archive`,
+    path: `${prefix}/api/items/:ticketNumber/archive`,
     method: "PATCH",
     handler: httpAction(async (ctx, request) => {
     const authHeader = request.headers.get("Authorization");
