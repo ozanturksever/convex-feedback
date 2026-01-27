@@ -7,9 +7,10 @@ import type { RegisterFeedbackRoutesOptions } from "../types";
 export type { RegisterFeedbackRoutesOptions };
 
 // Type for the component API reference
+// Note: The component exposes 'validate' (not 'validateKey') for API key validation
 type ComponentApi = {
   apiKeys: {
-    validateKey: unknown;
+    validate: unknown;
   };
   prompts: {
     getBugByTicketNumber: unknown;
@@ -47,8 +48,11 @@ async function validateApiKey(
 
   const key = match[1];
   // Use component API if provided (for consumer apps), otherwise use internal API (for standalone usage)
-  const validateKeyFn = componentApi?.apiKeys.validateKey ?? internal.apiKeys.validateKey;
-  return (await ctx.runQuery(validateKeyFn, { key })) as boolean;
+  // Note: Component exposes 'validate' with { apiKey }, internal uses 'validateKey' with { key }
+  if (componentApi) {
+    return (await ctx.runQuery(componentApi.apiKeys.validate, { apiKey: key })) as boolean;
+  }
+  return (await ctx.runQuery(internal.apiKeys.validateKey, { key })) as boolean;
 }
 
 /**
