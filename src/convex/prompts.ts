@@ -420,9 +420,10 @@ export function generateFeedbackPrompt(
 }
 
 /**
- * Get a bug report by ticket number (internal query).
+ * Get a bug report by ticket number.
+ * Used by consumer apps via component API and HTTP API.
  */
-export const getBugByTicketNumber = internalQuery({
+export const getBugByTicketNumber = query({
   args: {
     ticketNumber: v.string(),
   },
@@ -462,9 +463,10 @@ export const getBugByTicketNumber = internalQuery({
 });
 
 /**
- * Get feedback by ticket number (internal query).
+ * Get feedback by ticket number.
+ * Used by consumer apps via component API and HTTP API.
  */
-export const getFeedbackByTicketNumber = internalQuery({
+export const getFeedbackByTicketNumber = query({
   args: {
     ticketNumber: v.string(),
   },

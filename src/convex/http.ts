@@ -7,7 +7,7 @@ import type { RegisterFeedbackRoutesOptions } from "../types";
 export type { RegisterFeedbackRoutesOptions };
 
 // Type for the component API reference
-// Note: The component exposes 'validate' (not 'validateKey') for API key validation
+// Note: The component exposes public functions for consumer apps
 type ComponentApi = {
   apiKeys: {
     validate: unknown;
@@ -17,12 +17,12 @@ type ComponentApi = {
     getFeedbackByTicketNumber: unknown;
   };
   bugReports: {
-    listInternal: unknown;
+    list: unknown;
     updateStatusByTicketNumber: unknown;
     setArchivedByTicketNumber: unknown;
   };
   feedback: {
-    listInternal: unknown;
+    list: unknown;
     updateStatusByTicketNumber: unknown;
     setArchivedByTicketNumber: unknown;
   };
@@ -396,8 +396,8 @@ export function registerFeedbackRoutes(
     const result: { bugs?: unknown[]; feedback?: unknown[] } = {};
 
     // Use component API if provided, otherwise use internal API
-    const listBugsInternalFn = componentApi?.bugReports.listInternal ?? internal.bugReports.listInternal;
-    const listFeedbackInternalFn = componentApi?.feedback.listInternal ?? internal.feedback.listInternal;
+    const listBugsFn = componentApi?.bugReports.list ?? internal.bugReports.listInternal;
+    const listFeedbackFn = componentApi?.feedback.list ?? internal.feedback.listInternal;
 
     // Fetch bugs if requested
     if (itemType === "bug" || itemType === "all") {
@@ -408,7 +408,7 @@ export function registerFeedbackRoutes(
       if (severity && ["low", "medium", "high", "critical"].includes(severity)) {
         bugArgs.severity = severity;
       }
-      result.bugs = (await ctx.runQuery(listBugsInternalFn, bugArgs)) as unknown[];
+      result.bugs = (await ctx.runQuery(listBugsFn, bugArgs)) as unknown[];
     }
 
     // Fetch feedback if requested
@@ -423,7 +423,7 @@ export function registerFeedbackRoutes(
       if (feedbackType && ["feature_request", "change_request", "general"].includes(feedbackType)) {
         feedbackArgs.type = feedbackType;
       }
-      result.feedback = (await ctx.runQuery(listFeedbackInternalFn, feedbackArgs)) as unknown[];
+      result.feedback = (await ctx.runQuery(listFeedbackFn, feedbackArgs)) as unknown[];
     }
 
     return new Response(JSON.stringify(result), {
@@ -530,18 +530,16 @@ export function registerFeedbackRoutes(
       );
     }
 
-    // Use component API if provided, otherwise use internal API
-    const updateBugStatusFn = componentApi?.bugReports.updateStatusByTicketNumber ?? internal.bugReports.updateStatusByTicketNumber;
-    const updateFeedbackStatusFn = componentApi?.feedback.updateStatusByTicketNumber ?? internal.feedback.updateStatusByTicketNumber;
-
-    // Update the status
+    // Update the status using component API or internal API
     let result;
     if (isBug) {
+      const updateBugStatusFn = componentApi?.bugReports.updateStatusByTicketNumber ?? internal.bugReports.updateStatusByTicketNumber;
       result = await ctx.runMutation(updateBugStatusFn, {
         ticketNumber,
         status: body.status as "open" | "in-progress" | "resolved" | "closed",
       });
     } else {
+      const updateFeedbackStatusFn = componentApi?.feedback.updateStatusByTicketNumber ?? internal.feedback.updateStatusByTicketNumber;
       result = await ctx.runMutation(updateFeedbackStatusFn, {
         ticketNumber,
         status: body.status as "open" | "under_review" | "planned" | "in_progress" | "completed" | "declined",
@@ -639,18 +637,16 @@ export function registerFeedbackRoutes(
       );
     }
 
-    // Use component API if provided, otherwise use internal API
-    const setArchivedBugFn = componentApi?.bugReports.setArchivedByTicketNumber ?? internal.bugReports.setArchivedByTicketNumber;
-    const setArchivedFeedbackFn = componentApi?.feedback.setArchivedByTicketNumber ?? internal.feedback.setArchivedByTicketNumber;
-
-    // Update the archive status
+    // Update the archive status using component API or internal API
     let result;
     if (isBug) {
+      const setArchivedBugFn = componentApi?.bugReports.setArchivedByTicketNumber ?? internal.bugReports.setArchivedByTicketNumber;
       result = await ctx.runMutation(setArchivedBugFn, {
         ticketNumber,
         isArchived: body.archived,
       });
     } else {
+      const setArchivedFeedbackFn = componentApi?.feedback.setArchivedByTicketNumber ?? internal.feedback.setArchivedByTicketNumber;
       result = await ctx.runMutation(setArchivedFeedbackFn, {
         ticketNumber,
         isArchived: body.archived,

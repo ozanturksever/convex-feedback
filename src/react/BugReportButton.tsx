@@ -813,7 +813,6 @@ export function BugReportButton({
                 { value: 'feedback', label: 'Feedback' },
               ]}
               fullWidth
-              disabled={inputMode === 'interview' && interviewState.threadId !== null}
             />
           )}
 
@@ -828,14 +827,15 @@ export function BugReportButton({
                 <Switch
                   checked={inputMode === 'interview'}
                   onChange={(e) => handleInputModeChange(e.currentTarget.checked)}
-                  disabled={interviewState.threadId !== null && inputMode === 'interview'}
                   label={inputMode === 'interview' ? 'On' : 'Off'}
                   labelPosition="left"
                 />
               </Group>
               <Text size="xs" c="dimmed" mt="xs">
                 {inputMode === 'interview'
-                  ? 'Chat with AI to create a detailed report'
+                  ? (interviewState.threadId 
+                      ? 'Interview in progress - toggle off to switch to manual form'
+                      : 'Chat with AI to create a detailed report')
                   : 'Fill out the form manually'}
               </Text>
             </Paper>
@@ -866,6 +866,26 @@ export function BugReportButton({
           {/* Interview Chat UI */}
           {inputMode === 'interview' && enableInterview ? (
             <Box>
+              {/* Switch to Manual Form option */}
+              {interviewState.threadId && (
+                <Alert 
+                  color="gray" 
+                  variant="light" 
+                  mb="md"
+                  styles={{ message: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }}
+                >
+                  <Group justify="space-between" w="100%">
+                    <Text size="sm">Want to fill out the form manually instead?</Text>
+                    <Button 
+                      variant="subtle" 
+                      size="xs" 
+                      onClick={() => handleInputModeChange(false)}
+                    >
+                      Switch to Manual Form
+                    </Button>
+                  </Group>
+                </Alert>
+              )}
               <InterviewChat
                 messages={interviewState.messages}
                 isThinking={interviewState.isThinking}

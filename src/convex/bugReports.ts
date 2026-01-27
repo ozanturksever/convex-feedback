@@ -416,9 +416,10 @@ export const listInternal = internalQuery({
 });
 
 /**
- * Internal mutation to update bug report status by ticket number (for HTTP API).
+ * Public mutation to update bug report status by ticket number.
+ * Used by consumer apps via component API and HTTP API.
  */
-export const updateStatusByTicketNumber = internalMutation({
+export const updateStatusByTicketNumber = mutation({
   args: {
     ticketNumber: v.string(),
     status: bugStatusValidator,
@@ -444,9 +445,10 @@ export const updateStatusByTicketNumber = internalMutation({
 });
 
 /**
- * Internal mutation to archive/unarchive bug report by ticket number (for HTTP API).
+ * Public mutation to archive/unarchive bug report by ticket number.
+ * Used by consumer apps via component API and HTTP API.
  */
-export const setArchivedByTicketNumber = internalMutation({
+export const setArchivedByTicketNumber = mutation({
   args: {
     ticketNumber: v.string(),
     isArchived: v.boolean(),

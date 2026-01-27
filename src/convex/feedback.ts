@@ -447,9 +447,10 @@ export const listInternal = internalQuery({
 });
 
 /**
- * Internal mutation to archive/unarchive feedback by ticket number (for HTTP API).
+ * Public mutation to archive/unarchive feedback by ticket number.
+ * Used by consumer apps via component API and HTTP API.
  */
-export const setArchivedByTicketNumber = internalMutation({
+export const setArchivedByTicketNumber = mutation({
   args: {
     ticketNumber: v.string(),
     isArchived: v.boolean(),
@@ -475,9 +476,10 @@ export const setArchivedByTicketNumber = internalMutation({
 });
 
 /**
- * Internal mutation to update feedback status by ticket number (for HTTP API).
+ * Public mutation to update feedback status by ticket number.
+ * Used by consumer apps via component API and HTTP API.
  */
-export const updateStatusByTicketNumber = internalMutation({
+export const updateStatusByTicketNumber = mutation({
   args: {
     ticketNumber: v.string(),
     status: feedbackStatusValidator,
