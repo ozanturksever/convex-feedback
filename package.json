@@ -1,6 +1,6 @@
 {
   "name": "@fatagnus/convex-feedback",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "description": "Bug reports and feedback collection component for Convex applications with AI analysis and email notifications",
   "license": "Apache-2.0",
   "repository": {
