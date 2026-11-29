@@ -104,9 +104,9 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "@types/react": "^18.0.0",
-    "typescript": "^5.0.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2",
     "vitest": "^2.0.0",
     "convex-test": "^0.0.36"
   }
